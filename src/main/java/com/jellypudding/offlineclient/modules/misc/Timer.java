@@ -12,8 +12,8 @@ import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.MovementUtil;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 // Behaviour lives in DeltaTrackerMixin. Other modules can push a temporary override.
 public final class Timer extends Module {

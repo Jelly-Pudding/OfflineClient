@@ -29,6 +29,8 @@ public final class SettingWidget {
     private static final int PAD = GuiTheme.PAD;
 
     private static final int VALUE_BAND = GuiTheme.SETTING_HEIGHT - 5;
+    // The least space between a name and the value at the other end of its row.
+    private static final int VALUE_GAP = 6;
     static final int INDENT = 10;
     private static final int BOX = 9;
 
@@ -277,8 +279,22 @@ public final class SettingWidget {
     private static boolean overNumberValue(Font font, double mx, double my, NumberSetting n,
                                            int x, int y, int w) {
         int right = x + w - PAD;
-        int left = right - font.width(n.getValueString()) - 3;
+        int left = right - font.width(numberText(font, n, w)) - 3;
         return mx >= left && mx <= right + 1 && my >= y && my < y + VALUE_BAND;
+    }
+
+    private static int roomBeside(Font font, String value, int w) {
+        return w - 2 * PAD - font.width(value) - VALUE_GAP;
+    }
+
+    // The words after a number give way before the name beside it is cut short.
+    private static String shortIfTight(Font font, String name, String whole, String bare, int w) {
+        boolean fits = font.width(name) <= roomBeside(font, whole, w);
+        return fits || !whole.startsWith(bare + " ") ? whole : bare;
+    }
+
+    private static String numberText(Font font, NumberSetting n, int w) {
+        return shortIfTight(font, n.getName(), n.getValueString(), n.write(n.getValue()), w);
     }
 
     private static int textTop(Setting<?> setting, int y) {
@@ -312,7 +328,7 @@ public final class SettingWidget {
                 checkbox(context, x + w - PAD - BOX, y + (h - BOX) / 2, b.isOn());
             }
             case NumberSetting n -> {
-                int room = w - 2 * PAD - font.width(n.getValueString()) - 6;
+                int room = roomBeside(font, numberText(font, n, w), w);
                 context.text(font, trimEnd(font, n.getName(), room), x + PAD, nameY, nameColor, false);
                 renderNumber(context, font, n, x, y, w, mouseX, mouseY, hoverAllowed, host);
             }
@@ -329,8 +345,7 @@ public final class SettingWidget {
             }
             case EnumSetting<?> e -> {
                 context.text(font, e.getName(), x + PAD, ty, nameColor, false);
-                String value = trimEnd(font, e.getValueString(),
-                    w - 2 * PAD - 6 - font.width(e.getName()));
+                String value = trimEnd(font, e.getValueString(), roomBeside(font, e.getName(), w));
                 context.text(font, value, x + w - PAD - font.width(value), ty,
                     GuiTheme.accentText(), false);
             }
@@ -349,9 +364,10 @@ public final class SettingWidget {
                 }
             }
             case PickList<?> r -> {
-                String value = r.size() + " chosen";
-                int room = w - 2 * PAD - font.width(value) - 6;
-                context.text(font, trimEnd(font, r.getName(), room), x + PAD, ty, nameColor, false);
+                String count = String.valueOf(r.size());
+                String value = shortIfTight(font, r.getName(), count + " chosen", count, w);
+                context.text(font, trimEnd(font, r.getName(), roomBeside(font, value, w)), x + PAD, ty, nameColor,
+                    false);
                 context.text(font, value, x + w - PAD - font.width(value), ty,
                     GuiTheme.accentText(), false);
             }
@@ -362,7 +378,7 @@ public final class SettingWidget {
             }
             case GridSetting g -> {
                 String size = g.size() + GuiTheme.CROSS + g.size();
-                context.text(font, trimEnd(font, g.getName(), w - 2 * PAD - font.width(size) - 6),
+                context.text(font, trimEnd(font, g.getName(), roomBeside(font, size, w)),
                     x + PAD, ty, nameColor, false);
                 context.text(font, size, x + w - PAD - font.width(size), ty, GuiTheme.accentText(), false);
                 renderGrid(context, g, x, y, w, mouseX, mouseY, hoverAllowed);
@@ -466,7 +482,7 @@ public final class SettingWidget {
         int valueX;
         int underlineX;
         if (editing) {
-            int room = Math.max(12, w - 2 * PAD - 6 - font.width(n.getName()));
+            int room = Math.max(12, roomBeside(font, n.getName(), w));
             // A number being typed grows to the left. The caret stays put.
             int shown = Math.min(room, font.width(host.getEditField().get()));
             valueX = right - shown;
@@ -474,7 +490,7 @@ public final class SettingWidget {
             // An empty box still needs a mark to aim at.
             underlineX = Math.min(valueX, right - 6);
         } else {
-            String value = n.getValueString();
+            String value = numberText(font, n, w);
             valueX = right - font.width(value);
             context.text(font, value, valueX, valueY, highlight, false);
             underlineX = valueX;
@@ -591,7 +607,7 @@ public final class SettingWidget {
         String name = trimEnd(font, t.getName(), (w - 2 * PAD) / 2);
         context.text(font, name, x + PAD, ty, nameColor, false);
         boolean editing = host.isEditing(t);
-        int room = w - 2 * PAD - 6 - font.width(name);
+        int room = roomBeside(font, name, w);
         if (editing) {
             host.getEditField().render(context, font, x + w - PAD - room, ty, room,
                 GuiTheme.accentText(), true);

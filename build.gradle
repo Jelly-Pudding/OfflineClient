@@ -75,4 +75,20 @@ tasks.register("install", Copy) {
     into modsDir
 }
 
+// Loom's launch of the built jar with environment variables for the game added. The test rig
+// starts its jar run through it. A script applied from here cannot name a class of a plugin.
+abstract class JarRun extends net.fabricmc.loom.task.prod.ClientProductionRunTask {
+
+    @Input
+    abstract MapProperty<String, String> getEnvironment()
+
+    @Override
+    protected void configureCommand(ExecSpec exec) {
+        super.configureCommand(exec)
+        exec.environment(environment.get())
+    }
+}
+
+ext.jarRunType = JarRun
+
 apply from: "testing/rig.gradle"

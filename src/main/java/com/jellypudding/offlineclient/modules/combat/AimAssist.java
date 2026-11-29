@@ -8,20 +8,19 @@ import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.RegistryListSetting;
+import com.jellypudding.offlineclient.util.AimPoint;
 import com.jellypudding.offlineclient.util.EntityFilter;
 import com.jellypudding.offlineclient.util.EntityUtil;
 import com.jellypudding.offlineclient.util.Hands;
-import com.jellypudding.offlineclient.util.TargetFilter;
 import com.jellypudding.offlineclient.util.RotationManager;
+import com.jellypudding.offlineclient.util.TargetFilter;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -30,8 +29,6 @@ import java.util.List;
 // looks like your own hand on the mouse. The target is picked once a tick and
 // the view turns once a frame towards where the target is drawn.
 public final class AimAssist extends Module {
-
-    public enum AimPoint { AUTO, HEAD, CENTRE, FEET }
 
     private static final List<Item> MELEE_WEAPONS = List.of(
         Items.WOODEN_SWORD, Items.STONE_SWORD, Items.COPPER_SWORD, Items.IRON_SWORD,
@@ -51,12 +48,7 @@ public final class AimAssist extends Module {
         .unless(snap);
     private final NumberSetting fov = new NumberSetting("Field of view",
         "Only targets inside this cone in front of you are picked.", 120, 30, 360, 10, " degrees").min(1).max(360);
-    private final EnumSetting<AimPoint> aimPoint = new EnumSetting<>("Aim at",
-        "The part of the target the view settles on.", AimPoint.AUTO)
-        .describe(AimPoint.AUTO, "The nearest point of the hitbox to your eyes.")
-        .describe(AimPoint.HEAD, "The top of the hitbox.")
-        .describe(AimPoint.CENTRE, "The middle of the hitbox.")
-        .describe(AimPoint.FEET, "The bottom of the hitbox.");
+    private final EnumSetting<AimPoint> aimPoint = AimPoint.setting(AimPoint.AUTO);
     private final NumberSetting ignoreMouse = new NumberSetting("Ignore mouse",
         "How much of your own mouse movement is swallowed whilst aiming.", 0, 0, 100, 1, "%");
     private final BoolSetting lineOfSight = new BoolSetting("Line of sight",
@@ -129,7 +121,8 @@ public final class AimAssist extends Module {
             return;
         }
         float partialTicks = delta.getGameTimeDeltaPartialTick(true);
-        Vec3 point = aimAt(EntityUtil.lerpedBox(target, partialTicks), mc.player.getEyePosition(partialTicks));
+        Vec3 point = aimPoint.getValue().on(EntityUtil.lerpedBox(target, partialTicks),
+            mc.player.getEyePosition(partialTicks));
         RotationManager.turnFrame(point, partialTicks, frameStep(delta));
     }
 
@@ -179,21 +172,5 @@ public final class AimAssist extends Module {
 
     private boolean inSight(Entity entity) {
         return !lineOfSight.isOn() || mc.player.hasLineOfSight(entity);
-    }
-
-    private Vec3 aimAt(AABB box, Vec3 eyes) {
-        Vec3 middle = box.getCenter();
-        return switch (aimPoint.getValue()) {
-            case AUTO -> nearestPoint(box, eyes);
-            case HEAD -> new Vec3(middle.x, box.maxY, middle.z);
-            case CENTRE -> middle;
-            case FEET -> new Vec3(middle.x, box.minY, middle.z);
-        };
-    }
-
-    private static Vec3 nearestPoint(AABB box, Vec3 eyes) {
-        return new Vec3(Mth.clamp(eyes.x, box.minX, box.maxX),
-            Mth.clamp(eyes.y, box.minY, box.maxY),
-            Mth.clamp(eyes.z, box.minZ, box.maxZ));
     }
 }

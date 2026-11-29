@@ -1,5 +1,6 @@
 package com.jellypudding.offlineclient.mixin;
 
+import com.jellypudding.offlineclient.modules.render.AspectRatio;
 import com.jellypudding.offlineclient.modules.render.Blur;
 import com.jellypudding.offlineclient.modules.render.Freecam;
 import com.jellypudding.offlineclient.modules.render.ItemEsp;
@@ -54,6 +55,16 @@ public abstract class GameRendererMixin {
         if (items != null && items.holdsViewStill() || freecam != null && freecam.holdsViewStill()) {
             ci.cancel();
         }
+    }
+
+    // The hand is drawn in the shape of the world round it.
+    @ModifyArg(method = "render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;"
+        + "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;"
+        + "Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/Projection;setupPerspective(FFFFF)V"),
+        index = 3)
+    private float onHandWidth(float width) {
+        return AspectRatio.widthFor(width, Minecraft.getInstance().getWindow().getHeight());
     }
 
     // The menu blur radius comes from the Blur module in place of the video option.

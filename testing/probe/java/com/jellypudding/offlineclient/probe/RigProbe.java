@@ -97,6 +97,11 @@ public final class RigProbe extends JavaPlugin implements Listener {
                 hungry.setSaturation(0);
             }
             case "close" -> Bukkit.getPlayerExact(args[1]).closeInventory();
+            case "slot" -> Bukkit.getPlayerExact(args[1]).getInventory().setHeldItemSlot(Integer.parseInt(args[2]));
+            case "stall" -> {
+                say("stall " + args[1]);
+                stall(Long.parseLong(args[1]));
+            }
             case "unlist" -> Bukkit.getPlayerExact(args[1]).unlistPlayer(Bukkit.getPlayerExact(args[2]));
             case "list" -> Bukkit.getPlayerExact(args[1]).listPlayer(Bukkit.getPlayerExact(args[2]));
             case "sign" -> showSign(args);
@@ -108,6 +113,15 @@ public final class RigProbe extends JavaPlugin implements Listener {
             }
         }
         return true;
+    }
+
+    // Holds the main thread up. What the server reads off that thread goes on meanwhile.
+    private static void stall(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String word(String[] args, int index) {

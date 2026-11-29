@@ -27,8 +27,9 @@ public final class AutoLoginCommand extends Command {
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "set" -> set(args);
             case "save" -> save();
-            case "remove" -> remove(args);
-            case "list" -> list();
+            case "remove" -> forget(args, ServerStore.logins(),
+                ServerInfo.address() == null ? null : AutoLogin.loginKey(), "server", "password");
+            case "list" -> listKeys(ServerStore.logins(), "passwords");
             default -> usage();
         }
     }
@@ -66,29 +67,6 @@ public final class AutoLoginCommand extends Command {
         } else {
             ChatUtil.message("§7Saved a password for §b" + key + "§7.");
         }
-    }
-
-    private void remove(String[] args) {
-        if (args.length > 2) {
-            usage("autologin remove [server]");
-            return;
-        }
-        String server = args.length == 2 ? args[1].toLowerCase(Locale.ROOT)
-            : ServerInfo.address() == null ? null : AutoLogin.loginKey();
-        if (server == null) {
-            usage("autologin remove <server>");
-            return;
-        }
-        forget(ServerStore.logins(), server, "password");
-    }
-
-    private static void list() {
-        List<String> servers = ServerStore.logins().servers();
-        if (servers.isEmpty()) {
-            ChatUtil.message("§7No passwords are saved.");
-            return;
-        }
-        ChatUtil.message("§3Passwords saved for §b" + String.join("§7 §b", servers));
     }
 
     @Override

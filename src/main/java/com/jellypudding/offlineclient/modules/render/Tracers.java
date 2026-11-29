@@ -51,7 +51,8 @@ public final class Tracers extends Module {
     private final BoolSetting stem = new BoolSetting("Stem",
         "Also draws a line from the entity's feet to its head.", true).under(style, Style.LINES);
     private final BoolSetting names = new BoolSetting("Names",
-        "Shows the player's name where their tracer ends.", true).under(style, Style.LINES);
+        "Shows the player's name where their tracer ends. A player Nametags tags gets no second name.", true)
+        .under(style, Style.LINES);
     private final NumberSetting arrowDistance = new NumberSetting("Arrow distance",
         "Radius in pixels of the ring the arrows sit on.", 200, 0, 500, 10, " px").under(style, Style.OFFSCREEN);
     private final NumberSetting arrowSize = new NumberSetting("Arrow size",
@@ -170,11 +171,13 @@ public final class Tracers extends Module {
 
     private void drawNames(Render2DEvent event) {
         Font font = mc.font;
+        Nametags nametags = Modules.get(Nametags.class);
+        float partialTicks = event.getPartialTicks();
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof Player player) || !wanted(entity)) {
+            if (!(entity instanceof Player player) || !wanted(entity) || nametags.tags(entity, partialTicks)) {
                 continue;
             }
-            Vec3 screen = WorldToScreen.project(endOf(EntityUtil.lerpedBox(entity, event.getPartialTicks())));
+            Vec3 screen = WorldToScreen.project(endOf(EntityUtil.lerpedBox(entity, partialTicks)));
             if (screen == null) {
                 continue;
             }

@@ -27,8 +27,8 @@ final class Coverage {
     private static final Map<String, String> SUITE_OF = Map.of("Pathfinder", "Goto", "ClickGUI", "Screens");
     private static final List<String> ONLY_IN_PART = List.of(
         "Playlist  Only its refusal is played. Its work is heard and the rig runs with the sound off",
-        "Privacy  Only the gate for usage reports. Unsigned chat needs a signed in account",
-        "MapPrinter  Only the marking of a station. A whole print takes hours",
+        "Privacy  Only the gate for usage reports. Its chat and real reports are played by an online run",
+        "MapPrinter  Only the marking of a station and what it says of each file. A whole print takes hours",
         "Streamers  Only a check that no site answers. The rig talks to nothing beyond this machine");
     private static final String NOT_A_LETTER_BEFORE = "(?<![A-Za-z])";
     private static final String NOT_A_LETTER_AFTER = "(?![A-Za-z])";

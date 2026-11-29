@@ -86,6 +86,9 @@ public abstract class World {
     // effect would take seconds to get there.
     public abstract void foodLevel(int points);
 
+    // The server moves the hand of the test player to a hotbar slot of its own choosing.
+    public abstract void pickSlot(int slot);
+
     public boolean isAir(BlockPos pos) {
         return blockAt(pos).endsWith(":air");
     }

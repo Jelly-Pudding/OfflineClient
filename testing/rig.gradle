@@ -12,6 +12,10 @@ def rigOwner = (findProperty("rig.owner") ?: "").toString()
 def rigName = (findProperty("rig.name") ?: new Date().format("yyyy-MM-dd_HH-mm-ss")).toString()
 // A control run keeps every module off. A case about a module that still passes proves nothing.
 def rigControl = (findProperty("rig.control") ?: "false").toString()
+// An online run plays a server in online mode against account services of the rig's own.
+def rigOnline = (findProperty("rig.online") ?: "false").toString()
+// A jar run starts the built jar the way a launcher does. Every other run plays the classes.
+def rigJar = (findProperty("rig.jar") ?: "false").toString().toBoolean()
 
 // Settings of this machine alone. The file is not in git.
 def rigLocal = new Properties()
@@ -25,6 +29,8 @@ def rigServer = (rigLocal.getProperty("server") ?: "").trim()
 // is looked for among the plugins of that server and in testing/plugins. Without any the suite
 // is left out.
 def rigGuard = (rigLocal.getProperty("guard") ?: "").trim()
+// A plugin that tells every game the server refuses unsigned chat whilst the server takes it.
+def rigClaims = (rigLocal.getProperty("claims") ?: "").trim()
 
 def rigRunDir = file("build/run/clientGameTest")
 def rigOut = layout.buildDirectory.dir("rig/${rigName}").get().asFile
@@ -32,9 +38,39 @@ def rigHosts = new File(rigRunDir, "rig-hosts.txt")
 def rigProbeDir = layout.buildDirectory.dir("rig-probe")
 def rigProbeJar = rigProbeDir.map { it.file("rig-probe.jar") }
 
+def rigPlayer = "RigPlayer"
 // The real window stays small. The game draws into a larger picture of its own.
-def rigWindowWidth = 480
-def rigWindowHeight = 270
+def rigWindow = ["--width", "480", "--height", "270"]
+
+// What the test game is told however it is started.
+def rigSettings = [
+    "rig.out"           : rigOut.absolutePath,
+    "rig.filter"        : rigFilter,
+    "rig.scales"        : rigScales,
+    "rig.limit"         : rigLimit.toString(),
+    "rig.owner"         : rigOwner.isEmpty() ? "false" : "true",
+    "rig.control"       : rigControl,
+    "rig.online"        : rigOnline,
+    "rig.server"        : rigServer,
+    "rig.guard"         : rigGuard,
+    "rig.claims"        : rigClaims,
+    "rig.plugins"       : file("testing/plugins").absolutePath,
+    "rig.probe"         : rigProbeJar.get().asFile.absolutePath,
+    // Names resolve from this file alone. Nothing outside this machine has a name here.
+    "jdk.net.hosts.file": rigHosts.absolutePath
+]
+// The Java options the game's own version file has every launcher pass. Without them the game
+// now and then dies in native code as it starts.
+def rigLauncherOptions = provider {
+    loom.minecraftProvider.versionInfo.arguments().jvm
+        .findAll { it instanceof String && !it.contains('${') && it != "-cp" }
+}
+// The window opens without taking the keyboard and the sound goes to no device.
+def rigEnvironment = [
+    SDL_WINDOW_ACTIVATE_WHEN_SHOWN : "0",
+    SDL_WINDOW_ACTIVATE_WHEN_RAISED: "0",
+    ALSOFT_DRIVERS                 : "null"
+]
 
 fabricApi.configureTests {
     createSourceSet = true
@@ -43,30 +79,23 @@ fabricApi.configureTests {
     // rigPrepare empties the game directory itself and then fills it.
     clearRunDirectory = false
     modId = "offlineclient_rig"
-    username = "RigPlayer"
+    username = rigPlayer
 }
 
 sourceSets.gametest.java.srcDirs = [file("testing/src/java")]
 sourceSets.gametest.resources.srcDirs = [file("testing/src/resources")]
 
+def rigTestApi = fabricApi.module("fabric-client-gametest-api-v1", project.fabric_api_version)
+
 dependencies {
-    gametestImplementation fabricApi.module("fabric-client-gametest-api-v1", project.fabric_api_version)
+    gametestImplementation rigTestApi
+    // A jar run loads it as a mod file beside the built jar.
+    productionRuntimeMods rigTestApi
 }
 
 loom.runs.clientGameTest {
-    property "rig.out", rigOut.absolutePath
-    property "rig.filter", rigFilter
-    property "rig.scales", rigScales
-    property "rig.limit", rigLimit.toString()
-    property "rig.owner", rigOwner.isEmpty() ? "false" : "true"
-    property "rig.control", rigControl
-    property "rig.server", rigServer
-    property "rig.guard", rigGuard
-    property "rig.plugins", file("testing/plugins").absolutePath
-    property "rig.probe", rigProbeJar.get().asFile.absolutePath
-    // Names resolve from this file alone. Nothing outside this machine has a name here.
-    property "jdk.net.hosts.file", rigHosts.absolutePath
-    programArgs "--width", rigWindowWidth.toString(), "--height", rigWindowHeight.toString()
+    rigSettings.each { name, value -> property name, value }
+    programArgs rigWindow
 }
 
 // Game options for a run that must not be heard and must not reach the network.
@@ -177,14 +206,38 @@ tasks.named("runClientGameTest") {
     // The report decides whether the run passed. A crashed game still gets its report.
     ignoreExitValue = true
     timeout = Duration.ofSeconds(rigLimit + 120)
-    // The window opens without taking the keyboard and the sound goes to no device.
-    environment "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0"
-    environment "SDL_WINDOW_ACTIVATE_WHEN_RAISED", "0"
-    environment "ALSOFT_DRIVERS", "null"
+    environment rigEnvironment
+}
+
+tasks.register("rigModJar", Jar) {
+    group = "rig"
+    description = "Packs the rig as a mod file for a jar run."
+    from sourceSets.gametest.output
+    archiveFileName = "offlineclient-rig.jar"
+    destinationDirectory = layout.buildDirectory.dir("rig-mod")
+}
+
+// The game's own jar and the mod loader with the built jar and the rig beside it as mod files.
+// A failed start fails the task and the report still runs.
+tasks.register("rigJarRun", jarRunType) {
+    group = "rig"
+    description = "Starts the built jar the way a launcher does and runs the test suites against it."
+    dependsOn "rigPrepare", "rigProbeJar"
+    finalizedBy "rigReport"
+    mods.from(tasks.named("rigModJar"))
+    runDir = rigRunDir
+    jvmArgs.addAll(rigLauncherOptions)
+    // A launcher hands the game its log layout. This one is the layout the rig reads.
+    jvmArgs.add("-Dlog4j.configurationFile=" + file("testing/log4j.xml").absolutePath)
+    jvmArgs.add("-Dfabric.client.gametest")
+    jvmArgs.addAll(rigSettings.collect { name, value -> "-D${name}=${value}".toString() })
+    programArgs.addAll(["--username", rigPlayer] + rigWindow)
+    environment = rigEnvironment
+    timeout = Duration.ofSeconds(rigLimit + 120)
 }
 
 tasks.register("rig") {
     group = "rig"
     description = "Starts the game and runs the test suites. Pass a filter with the rig.filter property."
-    dependsOn "runClientGameTest"
+    dependsOn rigJar ? "rigJarRun" : "runClientGameTest"
 }

@@ -9,22 +9,22 @@ import com.jellypudding.offlineclient.event.events.TickEvent;
 import com.jellypudding.offlineclient.module.Category;
 import com.jellypudding.offlineclient.module.ExclusivityGroup;
 import com.jellypudding.offlineclient.module.Module;
-import com.jellypudding.offlineclient.setting.ListMode;
-import com.jellypudding.offlineclient.util.BreakTime;
-import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.render.BoxStyle;
 import com.jellypudding.offlineclient.render.BreakTrail;
 import com.jellypudding.offlineclient.render.DrawBatch;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
+import com.jellypudding.offlineclient.setting.ListMode;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.RegistryListSetting;
 import com.jellypudding.offlineclient.util.BlockMiner;
 import com.jellypudding.offlineclient.util.BlockUtil;
 import com.jellypudding.offlineclient.util.BoundedMap;
+import com.jellypudding.offlineclient.util.BreakTime;
 import com.jellypudding.offlineclient.util.EntityUtil;
 import com.jellypudding.offlineclient.util.Hands;
+import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.InventoryUtil;
 import com.jellypudding.offlineclient.util.InventoryUtil.SlotSwap;
 import com.jellypudding.offlineclient.util.ItemUtil;
@@ -326,25 +326,10 @@ public final class Nuker extends Module {
         candidates.clear();
         toolFor.clear();
         region = null;
-        if (Hands.tied()) {
-            current = null;
-            slots.restoreIfMine();
-            return;
-        }
-        if (world.changed()) {
-            hangingHits.clear();
-        }
         // Holding attack means the player is mining by hand. Only on click turns that round.
         boolean clicking = InputUtil.physicallyHeld(mc.options.keyAttack);
-        if (clicking && !onlyOnClick.isOn() || mc.player.isUsingItem() || Hands.slotsTaken()) {
+        if (standsAside(clicking)) {
             current = null;
-            slots.standAside();
-            return;
-        }
-        if ((mode.is(Mode.SELECTED) && selected == null)
-            || (mode.is(Mode.REDSTONE) && onlyWithTnt.isOn() && !carriesTnt())) {
-            current = null;
-            slots.restoreIfMine();
             return;
         }
         collect();
@@ -358,17 +343,40 @@ public final class Nuker extends Module {
             waitTicks = 0;
             lastChosen = null;
             slots.restoreIfMine();
-            return;
-        }
-        if (!breaking) {
+        } else if (!breaking) {
             // The blocks a click would break stay marked and vanilla mining keeps out of the way.
             current = null;
             slots.restoreIfMine();
             BlockMiner.keepControl();
-            return;
+        } else {
+            work(candidates.getFirst());
+            claimClick();
         }
-        // A fresh target waits out the delay before anything is sent.
-        BlockPos first = candidates.getFirst();
+    }
+
+    // True whilst the hands are busy or the mode has nothing to go by.
+    private boolean standsAside(boolean clicking) {
+        if (Hands.tied()) {
+            slots.restoreIfMine();
+            return true;
+        }
+        if (world.changed()) {
+            hangingHits.clear();
+        }
+        if (clicking && !onlyOnClick.isOn() || mc.player.isUsingItem() || Hands.slotsTaken()) {
+            slots.standAside();
+            return true;
+        }
+        boolean aimless = mode.is(Mode.SELECTED) && selected == null
+            || mode.is(Mode.REDSTONE) && onlyWithTnt.isOn() && !carriesTnt();
+        if (aimless) {
+            slots.restoreIfMine();
+        }
+        return aimless;
+    }
+
+    // A fresh target waits out the delay before anything is sent.
+    private void work(BlockPos first) {
         if (lastChosen != null && !lastChosen.equals(first)) {
             waitTicks = delay.getInt();
         }
@@ -376,10 +384,7 @@ public final class Nuker extends Module {
         if (waitTicks > 0) {
             waitTicks--;
             BlockMiner.release();
-            claimClick();
-            return;
-        }
-        if (interact.isOn()) {
+        } else if (interact.isOn()) {
             slots.restoreIfMine();
             interactWith(first);
         } else if (speed.is(Speed.LEGIT)) {
@@ -388,7 +393,6 @@ public final class Nuker extends Module {
         } else {
             mineInstant();
         }
-        claimClick();
     }
 
     private void claimClick() {

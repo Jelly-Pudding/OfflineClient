@@ -1,5 +1,7 @@
 package com.jellypudding.offlineclient.render;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.ColorSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
@@ -14,8 +16,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 
 public final class BoxStyle {
 

@@ -1,11 +1,11 @@
 package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.OfflineClient;
-import com.jellypudding.offlineclient.modules.player.AntiCactus;
-import com.jellypudding.offlineclient.modules.player.AutoExtinguish;
 import com.jellypudding.offlineclient.modules.movement.Flight;
 import com.jellypudding.offlineclient.modules.movement.Jesus;
 import com.jellypudding.offlineclient.modules.movement.NoReturn;
+import com.jellypudding.offlineclient.modules.player.AntiCactus;
+import com.jellypudding.offlineclient.modules.player.AutoExtinguish;
 import com.jellypudding.offlineclient.modules.world.Collisions;
 import com.jellypudding.offlineclient.util.Modules;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -17,9 +17,9 @@ import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

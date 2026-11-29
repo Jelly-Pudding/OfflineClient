@@ -5,7 +5,6 @@ import com.jellypudding.offlineclient.modules.render.NoShieldOverlay;
 import com.jellypudding.offlineclient.modules.render.Zoom;
 import com.jellypudding.offlineclient.util.AwayView;
 import com.jellypudding.offlineclient.util.Modules;
-
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;

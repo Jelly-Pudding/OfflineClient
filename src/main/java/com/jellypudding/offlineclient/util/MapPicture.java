@@ -90,24 +90,59 @@ public final class MapPicture {
                 heights[column] = y;
             }
         });
-        int west = Integer.MAX_VALUE;
-        int east = Integer.MIN_VALUE;
-        int north = Integer.MAX_VALUE;
-        int south = Integer.MIN_VALUE;
-        for (int column = 0; column < tops.length; column++) {
-            if (tops[column] != null) {
-                west = Math.min(west, column % across);
-                east = Math.max(east, column % across);
-                north = Math.min(north, column / across);
-                south = Math.max(south, column / across);
-            }
+        Edges edges = Edges.of(tops, across);
+        int length = edges.length();
+        if (edges.wide() != SIDE || length != SIDE && length != WITH_LINE) {
+            return Read.refused(notAMap(edges.wide(), length));
         }
-        int wide = east - west + 1;
-        int length = south - north + 1;
-        if (wide != SIDE || length != SIDE && length != WITH_LINE) {
-            return Read.refused(notAMap(wide, length));
+        String trouble = troubleWith(tops, heights);
+        if (trouble != null) {
+            return Read.refused(trouble);
         }
         int firstRow = length == WITH_LINE ? -1 : 0;
+        Blueprint.Builder builder = new Blueprint.Builder(file.name(), new Vec3i(0, 0, firstRow),
+            new Vec3i(SIDE, 1, SIDE - firstRow), file.palette().size());
+        for (int z = 0; z < length; z++) {
+            for (int x = 0; x < SIDE; x++) {
+                BlockState top = tops[(edges.north() + z) * across + edges.west() + x];
+                if (top != null) {
+                    builder.set(x, 0, z + firstRow, builder.kind(top));
+                }
+            }
+        }
+        return new Read(new MapPicture(builder.build(), firstRow), null);
+    }
+
+    // The outermost columns of a file that hold a block.
+    private record Edges(int west, int east, int north, int south) {
+
+        private static Edges of(BlockState[] tops, int across) {
+            int west = Integer.MAX_VALUE;
+            int east = Integer.MIN_VALUE;
+            int north = Integer.MAX_VALUE;
+            int south = Integer.MIN_VALUE;
+            for (int column = 0; column < tops.length; column++) {
+                if (tops[column] != null) {
+                    west = Math.min(west, column % across);
+                    east = Math.max(east, column % across);
+                    north = Math.min(north, column / across);
+                    south = Math.max(south, column / across);
+                }
+            }
+            return new Edges(west, east, north, south);
+        }
+
+        private int wide() {
+            return east - west + 1;
+        }
+
+        private int length() {
+            return south - north + 1;
+        }
+    }
+
+    // Null for a flat picture of blocks a hand can place.
+    private static String troubleWith(BlockState[] tops, int[] heights) {
         int height = Integer.MIN_VALUE;
         Set<String> unplaceable = new LinkedHashSet<>();
         for (int column = 0; column < tops.length; column++) {
@@ -118,27 +153,14 @@ public final class MapPicture {
             if (height == Integer.MIN_VALUE) {
                 height = heights[column];
             } else if (heights[column] != height) {
-                return Read.refused("is a staircased map. MapPrinter prints flat maps where every block of the"
-                    + " picture sits at one height");
+                return "is a staircased map. MapPrinter prints flat maps where every block of the picture sits at"
+                    + " one height";
             }
             if (StateMatch.itemFor(top) == null || StateMatch.comesWithOtherHalf(top)) {
                 unplaceable.add(BlockUtil.blockName(top.getBlock()));
             }
         }
-        if (!unplaceable.isEmpty()) {
-            return Read.refused("holds " + Tally.firstFew(unplaceable) + " which nobody places by hand");
-        }
-        Blueprint.Builder builder = new Blueprint.Builder(file.name(), new Vec3i(0, 0, firstRow),
-            new Vec3i(SIDE, 1, SIDE - firstRow), file.palette().size());
-        for (int z = 0; z < length; z++) {
-            for (int x = 0; x < SIDE; x++) {
-                BlockState top = tops[(north + z) * across + west + x];
-                if (top != null) {
-                    builder.set(x, 0, z + firstRow, builder.kind(top));
-                }
-            }
-        }
-        return new Read(new MapPicture(builder.build(), firstRow), null);
+        return unplaceable.isEmpty() ? null : "holds " + Tally.firstFew(unplaceable) + " which nobody places by hand";
     }
 
     private static String notAMap(int wide, int length) {

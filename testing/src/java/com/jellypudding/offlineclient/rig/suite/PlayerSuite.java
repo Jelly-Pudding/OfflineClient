@@ -44,6 +44,8 @@ public final class PlayerSuite implements Suite {
     private static final float TURNED = 77;
     private static final double TURN_NEAR = 2;
 
+    private static final int OWN_SLOT = 1;
+    private static final int PICKED_SLOT = 5;
     private static final int SEEN_TICKS = 10;
     private static final int THIRD_SLOT = 2;
     private static final int WALK_TICKS = 40;
@@ -94,6 +96,7 @@ public final class PlayerSuite implements Suite {
         plays.put("AutoDoors opens the door in your way", this::autoDoors);
         plays.put("AntiCactus keeps a cactus from hurting you", this::antiCactus);
         plays.put("NoRotate keeps your view when the server turns your head", this::noRotate);
+        plays.put("NoSlotSwitch keeps your slot when the server picks another", this::noSlotSwitch);
         plays.put("FastUse throws bottles faster", this::fastUse);
         plays.put("AutoPotion throws a healing potion once you are hurt", this::autoPotion);
         plays.put("AutoMend throws bottles at worn mending gear", this::autoMend);
@@ -288,6 +291,29 @@ public final class PlayerSuite implements Suite {
         rig.note("The cactus left " + pricked + " health and with AntiCactus " + guarded);
         rig.expect(pricked < FULL_HEALTH, "The cactus did not hurt without AntiCactus. That proves nothing");
         rig.expect(guarded == FULL_HEALTH, "The cactus still hurt");
+    }
+
+    // The game follows the server to the slot it picks. With the module it holds on and tells the
+    // server its own slot again.
+    private void noSlotSwitch(Rig rig) {
+        World world = rig.world();
+        int followed = slotAfterAPick(rig);
+        rig.client().enable("NoSlotSwitch");
+        int kept = slotAfterAPick(rig);
+        String told = world.facts().get("slot");
+        rig.expect(followed == PICKED_SLOT, "The game went to slot " + followed + " and the server picked "
+            + PICKED_SLOT + " without the module. That proves nothing");
+        rig.expect(kept == OWN_SLOT, "The game let the server move the hand to slot " + kept);
+        rig.expect(Integer.toString(OWN_SLOT).equals(told), "The server holds slot " + told
+            + " and the game holds slot " + OWN_SLOT);
+    }
+
+    private static int slotAfterAPick(Rig rig) {
+        rig.act(mc -> mc.player.getInventory().setSelectedSlot(OWN_SLOT));
+        rig.ticks(SEEN_TICKS);
+        rig.world().pickSlot(PICKED_SLOT);
+        rig.ticks(SEEN_TICKS);
+        return rig.ask(mc -> mc.player.getInventory().getSelectedSlot());
     }
 
     private void noRotate(Rig rig) {

@@ -3,19 +3,25 @@ package com.jellypudding.offlineclient.rig.suite;
 import com.jellypudding.offlineclient.gui.ClickGuiScreen;
 import com.jellypudding.offlineclient.module.Category;
 import com.jellypudding.offlineclient.module.Module;
+import com.jellypudding.offlineclient.modules.misc.FakePlayer;
 import com.jellypudding.offlineclient.rig.core.Case;
+import com.jellypudding.offlineclient.rig.core.FrameTap;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
+import com.jellypudding.offlineclient.util.Modules;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -56,6 +62,8 @@ public final class RenderSuite implements Suite {
     private static final int STILL_GAP = 20;
     private static final int STILLS = 3;
     private static final float NORTH = 180;
+    private static final String COPY = "RigCopy";
+    private static final int COPY_AHEAD = 5;
     private static final float PIT_PITCH = 40;
     // Every tick is held up this long and the game draws well under twenty frames a second.
     private static final long STALL_MILLIS = 60;
@@ -73,12 +81,18 @@ public final class RenderSuite implements Suite {
     private static final double PER_CENT = 100;
     // Modules that draw on the interface or on the hands. The interface hides both.
     private static final Set<String> ON_THE_INTERFACE = Set.of("Nametags", "ClearView", "BlockSelection",
-        "NoShieldOverlay", "NoBackground", "Blur", "HandView", "ItemHighlight", "EntityOwner");
+        "NoShieldOverlay", "NoBackground", "Blur", "HandView", "ItemHighlight", "EntityOwner", "Crosshair");
     // Modules that are a piece of the client's own overlay. Their name is kept out of the module
     // list or the list alone would count as a change.
     private static final Set<String> HUD_PIECES = Set.of("Radar", "Minimap");
     private static final String IN_LIST = "In module list";
     private static final Pattern NUMBER = Pattern.compile("[0-9]+");
+    private static final int CROWD = 12;
+    private static final int PIGS = 3;
+    private static final String NAMED_COW = "{NoAI:1b,PersistenceRequired:1b,CustomName:\"Daisy\"}";
+    private static final String CALF = "{NoAI:1b,PersistenceRequired:1b,Age:-24000}";
+    private static final String TIMES = "\u00d7";
+    private static final int VIEW_TICKS = 4;
 
     private record Sight(String module, Consumer<Rig> arrange, String... settings) {
     }
@@ -145,6 +159,8 @@ public final class RenderSuite implements Suite {
             new Sight("HandView", rig -> Props.hold(rig, 0, "diamond_sword"), "Adjust main hand", ON,
                 "Main hand scale x", "2"),
             new Sight("ItemHighlight", rig -> Props.hold(rig, 0, "totem_of_undying")),
+            new Sight("Crosshair", nothing, "Length", "20", "Thickness", "4"),
+            new Sight("AspectRatio", nothing),
             new Sight("EntityOwner", this::pet, "Own", ON),
             // A vault only wakes for a player within four blocks. This one stands still.
             new Sight("TrialESP", rig -> rig.world().setBlock(home.offset(-3, 0, -6), "vault")),
@@ -159,8 +175,12 @@ public final class RenderSuite implements Suite {
         plays.put("NoHurtCam keeps the view level when you are hurt", this::noHurtCam);
         plays.put("DamageNumbers draws a number over a mob that is hurt", this::damageNumbers);
         plays.put("Marker draws the box you add with its key", this::marker);
+        plays.put("A player Nametags tags is named once", this::oneName);
         plays.put("SteadyFrames draws fewer chunks whilst frames are slow and all of them again after",
             this::steadyFrames);
+        plays.put("CameraTweaks shows you from behind whilst a chest is open and gives the view back",
+            this::containerView);
+        plays.put("NoRender draws one mob for a crowd in one block and writes its number over it", this::crowd);
         plays.put("Blur blurs the world behind the inventory", this::blur);
         plays.put("Blur keeps to one blur a frame behind every kind of screen", this::blurScreens);
         plays.put("Every render module at once changes the picture and leaves it clean", this::allAtOnce);
@@ -215,7 +235,7 @@ public final class RenderSuite implements Suite {
                 rig.client().set(sight.module(), sight.settings()[pair], sight.settings()[pair + 1]);
             }
             // A line in chat fades after a while and that would count as a change.
-            rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+            rig.client().clearChat();
             rig.ticks(STILL_TICKS);
             Path before = rig.frames().shot(sight.module() + " before");
             // Long enough apart for a slow flicker such as a portal's to show as one.
@@ -265,7 +285,6 @@ public final class RenderSuite implements Suite {
         List<Module> crowd = rig.client().modules().stream().filter(module -> module.getCategory() == Category.RENDER
             && module.isTogglable() && SmokeSuite.leftOut(module.getName(), false) == null
             && !rig.ask(mc -> module.isEnabled())).toList();
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
         rig.ticks(STILL_TICKS);
         Path before = rig.frames().shot("all before");
         rig.ticks(STILL_GAP);
@@ -278,8 +297,8 @@ public final class RenderSuite implements Suite {
             rig.act(mc -> {
                 mc.gui.setScreen(null);
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
-                mc.gui.hud.getChat().clearMessages(true);
             });
+            rig.client().clearChat();
             // Every chunk is meshed again and the sky finds its own colour.
             rig.ticks(SHOWN_TICKS * 4);
             Path off = rig.frames().shot("all off");
@@ -292,6 +311,83 @@ public final class RenderSuite implements Suite {
         } finally {
             rig.world().attempt("time set noon");
         }
+    }
+
+    // The view goes behind the player for a chest. Their own inventory leaves it alone until
+    // that is asked for as well.
+    private void containerView(Rig rig) {
+        BlockPos chest = home.north(2);
+        rig.world().setBlock(chest, "chest");
+        rig.client().set("CameraTweaks", "Third person in containers", ON);
+        rig.client().enable("CameraTweaks");
+        rig.controls().aimAtBlock(chest, Direction.UP);
+        rig.ticks(VIEW_TICKS);
+        rig.controls().click(USE);
+        rig.until("the chest to open", SHOWN_TICKS, mc -> mc.gui.screen() instanceof ContainerScreen);
+        CameraType inChest = viewAfter(rig);
+        rig.act(mc -> mc.player.closeContainer());
+        CameraType shut = viewAfter(rig);
+        openInventory(rig);
+        CameraType inInventory = viewAfter(rig);
+        rig.client().set("CameraTweaks", "In your inventory too", ON);
+        CameraType asked = viewAfter(rig);
+        rig.act(mc -> mc.gui.setScreen(null));
+        CameraType last = viewAfter(rig);
+        rig.expect(inChest == CameraType.THIRD_PERSON_BACK, "An open chest left the view at " + inChest);
+        rig.expect(shut == CameraType.FIRST_PERSON, "The view stayed at " + shut + " once the chest was shut");
+        rig.expect(inInventory == CameraType.FIRST_PERSON, "The inventory took the view to " + inInventory
+            + " unasked");
+        rig.expect(asked == CameraType.THIRD_PERSON_BACK, "The inventory left the view at " + asked
+            + " though it was asked for");
+        rig.expect(last == CameraType.FIRST_PERSON, "The view stayed at " + last + " with no screen up");
+    }
+
+    private static CameraType viewAfter(Rig rig) {
+        rig.ticks(VIEW_TICKS);
+        return rig.ask(mc -> mc.options.getCameraType());
+    }
+
+    // Twelve cows in one block are one cow on the screen and the three pigs among them are one
+    // pig. A cow with a name stands for itself and a calf looks like none of them.
+    private void crowd(Rig rig) {
+        BlockPos pen = home.north(4);
+        for (int cow = 0; cow < CROWD; cow++) {
+            Props.summon(rig, "cow", pen, Props.STILL_MOB);
+        }
+        for (int pig = 0; pig < PIGS; pig++) {
+            Props.summon(rig, "pig", pen, Props.STILL_MOB);
+        }
+        Props.summon(rig, "cow", pen, NAMED_COW);
+        Props.summon(rig, "cow", pen, CALF);
+        rig.ticks(SHOWN_TICKS);
+        String plain = cowsAndPigs(rig.frames().entities("crowd plain"));
+        rig.client().set("NoRender", "Crowded mobs", ON);
+        rig.client().enable("NoRender");
+        rig.ticks(VIEW_TICKS);
+        List<FrameTap.Seen> asOne = rig.frames().entities("crowd as one");
+        rig.client().disable("NoRender");
+        rig.ticks(VIEW_TICKS);
+        String after = cowsAndPigs(rig.frames().entities("crowd after"));
+        List<String> cows = tags(asOne, EntityTypes.COW);
+        List<String> pigs = tags(asOne, EntityTypes.PIG);
+        String all = (CROWD + 2) + " cows and " + PIGS + " pigs";
+        rig.note("The game drew " + plain + " before. NoRender drew cows with the tags " + cows
+            + " and pigs with the tags " + pigs + " and the game drew " + after + " after");
+        rig.expect(plain.equals(all), "The game drew " + plain + " of " + all + " by itself");
+        rig.expect(cows.size() == 3, "NoRender drew " + cows.size() + " cows for a crowd and a calf and a cow with"
+            + " a name");
+        rig.expect(cows.contains(TIMES + CROWD), "No cow wore the number of its crowd");
+        rig.expect(pigs.equals(List.of(TIMES + PIGS)), "The pigs were drawn with the tags " + pigs);
+        rig.expect(after.equals(all), "Only " + after + " came back once NoRender was off");
+    }
+
+    // The name tag of each entity of a kind in a picture. Empty for no tag.
+    private static List<String> tags(List<FrameTap.Seen> seen, EntityType<?> kind) {
+        return seen.stream().filter(each -> each.kind() == kind).map(FrameTap.Seen::tag).toList();
+    }
+
+    private static String cowsAndPigs(List<FrameTap.Seen> seen) {
+        return tags(seen, EntityTypes.COW).size() + " cows and " + tags(seen, EntityTypes.PIG).size() + " pigs";
     }
 
     private static void openInventory(Rig rig) {
@@ -437,6 +533,8 @@ public final class RenderSuite implements Suite {
         scene(rig);
         rig.client().disable("HUD");
         rig.client().set("Blur", "Chat", ON);
+        // The answer to that would stand sharp in both pictures.
+        rig.client().clearChat();
         int sharp = edgesBehindChat(rig, "sharp");
         rig.client().enable("Blur");
         show(rig, mc -> new InventoryScreen(mc.player));
@@ -444,8 +542,8 @@ public final class RenderSuite implements Suite {
         int blurred = edgesBehindChat(rig, "blurred");
         rig.note("The world behind the chat showed " + sharp + " sharp edges and " + blurred + " with Blur on");
         rig.expect(rig.inWorld(), "The game left the world with Blur on");
-        // No dark veil lies over the world behind the chat and its hardest edges outlast the blur.
-        rig.expect(blurred * 4 < sharp * 3, "The world behind the chat stayed sharp");
+        // Only the line the player types on stays sharp.
+        rig.expect(blurred * 10 < sharp, "The world behind the chat stayed sharp");
     }
 
     private static int edgesBehindChat(Rig rig, String name) {
@@ -497,6 +595,52 @@ public final class RenderSuite implements Suite {
         } finally {
             rig.act(mc -> mc.gui.setScreen(null));
         }
+    }
+
+    // The copy stands a few blocks ahead. Its name is on no other thing in the picture. Tracers
+    // writes it and the game hangs a tag of its own over the head. Both give way to Nametags.
+    private void oneName(Rig rig) {
+        World world = rig.world();
+        world.teleport(home.getX() + 0.5, home.getY(), home.getZ() - COPY_AHEAD + 0.5, NORTH, 0);
+        rig.ticks(SHOWN_TICKS);
+        rig.act(mc -> Modules.get(FakePlayer.class).add(COPY));
+        world.teleport(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, NORTH, 0);
+        try {
+            rig.client().enable("Tracers");
+            rig.ticks(SHOWN_TICKS);
+            long traced = named(rig, "Tracers alone");
+            boolean ownBefore = wearsOwnTag(rig);
+            rig.client().enable("Nametags");
+            rig.ticks(SHOWN_TICKS);
+            long both = named(rig, "Tracers and Nametags");
+            boolean ownBeside = wearsOwnTag(rig);
+            rig.client().disable("Tracers");
+            rig.ticks(SHOWN_TICKS);
+            long tagged = named(rig, "Nametags alone");
+            rig.client().disable("Nametags");
+            rig.ticks(SHOWN_TICKS);
+            rig.note("The copy was named " + traced + " times by Tracers and " + tagged + " by Nametags and " + both
+                + " with both on");
+            rig.expect(traced == 1, "Tracers alone wrote the name " + traced + " times");
+            rig.expect(tagged == 1, "Nametags alone wrote the name " + tagged + " times");
+            rig.expect(both == 1, "The copy was named " + both + " times with Tracers and Nametags both on");
+            rig.expect(ownBefore, "The game hung no tag of its own over the copy before Nametags went on");
+            rig.expect(!ownBeside, "The game still hung its own tag over a copy Nametags tags");
+            rig.expect(wearsOwnTag(rig), "The game's own tag stayed away after Nametags went off");
+        } finally {
+            rig.client().disable("FakePlayer");
+        }
+    }
+
+    private static boolean wearsOwnTag(Rig rig) {
+        return rig.ask(mc -> {
+            FakePlayer.Body copy = Modules.get(FakePlayer.class).bodies().getFirst();
+            return mc.getEntityRenderDispatcher().getRenderer(copy).createRenderState(copy, 1).nameTag != null;
+        });
+    }
+
+    private static long named(Rig rig, String shot) {
+        return rig.frames().capture(shot).texts().stream().filter(text -> text.contains(COPY)).count();
     }
 
     private void marker(Rig rig) {

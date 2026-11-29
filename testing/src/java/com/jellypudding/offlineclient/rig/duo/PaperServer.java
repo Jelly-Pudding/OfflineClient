@@ -37,19 +37,25 @@ public final class PaperServer {
 
     // Which of the plugins of the copied server join the rig's own and whether the server lets
     // players float. A server that does not kicks anybody who hangs in the air.
-    public record Setup(String name, List<String> plugins, boolean allowFlight, boolean hidesOres) {
+    public record Setup(String name, List<String> plugins, boolean allowFlight, boolean hidesOres, boolean online,
+                        boolean refusesUnsigned) {
 
         public static Setup plain() {
-            return new Setup("no plugins", List.of(), false, false);
+            return new Setup("no plugins", List.of(), false, false, false, false);
         }
 
         public static Setup with(String... plugins) {
-            return new Setup(String.join(" and ", plugins), List.of(plugins), true, false);
+            return new Setup(String.join(" and ", plugins), List.of(plugins), true, false, false, false);
         }
 
         // Paper's own anti xray keeps buried ores out of the chunks it sends.
         public static Setup hidingOres() {
-            return new Setup("hidden ores", List.of(), false, true);
+            return new Setup("hidden ores", List.of(), false, true, false, false);
+        }
+
+        // A server that checks who joins. Only an online run has services for it to ask.
+        public static Setup online(boolean refusesUnsigned, String... plugins) {
+            return new Setup("online mode", List.of(plugins), false, false, true, refusesUnsigned);
         }
     }
 
@@ -131,9 +137,13 @@ public final class PaperServer {
             Files.createDirectories(home);
             endLeftOver(rig, home);
             Path jar = prepare(source, home, setup);
-            Process process = new ProcessBuilder(java(), MEMORY, "-Djdk.net.hosts.file=" + home.resolve(HOSTS_FILE),
-                "-jar", jar.getFileName().toString(), "--nogui", "--nojline")
-                .directory(home.toFile()).redirectErrorStream(true).start();
+            List<String> line = new ArrayList<>(List.of(java(), MEMORY,
+                "-Djdk.net.hosts.file=" + home.resolve(HOSTS_FILE)));
+            if (setup.online()) {
+                line.add("-D" + LocalServices.ADDRESS_PROPERTY + "=" + services().address());
+            }
+            line.addAll(List.of("-jar", jar.getFileName().toString(), "--nogui", "--nojline"));
+            Process process = new ProcessBuilder(line).directory(home.toFile()).redirectErrorStream(true).start();
             Files.writeString(home.resolve(PID_FILE), Long.toString(process.pid()));
             PaperServer server = new PaperServer(rig, process);
             try {
@@ -147,6 +157,14 @@ public final class PaperServer {
         } catch (IOException e) {
             throw new RigFailure("The server could not be set up in " + home, e);
         }
+    }
+
+    private static LocalServices services() {
+        LocalServices services = LocalServices.running();
+        if (services == null) {
+            throw new RigFailure("A server in online mode needs an online run");
+        }
+        return services;
     }
 
     private static String java() {
@@ -267,7 +285,7 @@ public final class PaperServer {
 
     private static String properties(Setup setup) {
         Map<String, Object> values = new LinkedHashMap<>();
-        values.put("online-mode", false);
+        values.put("online-mode", setup.online());
         values.put("white-list", false);
         values.put("server-ip", HOST);
         values.put("server-port", PORT);
@@ -278,7 +296,7 @@ public final class PaperServer {
         values.put("difficulty", "easy");
         values.put("allow-flight", setup.allowFlight());
         values.put("spawn-protection", 0);
-        values.put("enforce-secure-profile", false);
+        values.put("enforce-secure-profile", setup.refusesUnsigned());
         values.put("enable-rcon", false);
         values.put("enable-query", false);
         values.put("view-distance", 6);
@@ -447,6 +465,11 @@ public final class PaperServer {
 
     public void resetTallies() {
         probe("reset", "");
+    }
+
+    // Holds the main thread of the server up for that long from now on.
+    public void stall(int millis) {
+        probe("stall", String.valueOf(millis));
     }
 
     public String block(int x, int y, int z) {

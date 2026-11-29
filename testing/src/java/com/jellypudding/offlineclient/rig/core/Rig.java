@@ -22,6 +22,8 @@ public final class Rig {
     private static final int MOST_LINES_TOLD = 6;
     private static final String JOIN = " | ";
     private static final String PROVES_NOTHING = "It passes with every module off and proves nothing about one";
+    // How the game starts the line of its log that says why it lost a server.
+    private static final String LOST_SERVER = "Client disconnected with reason: ";
     // Chunks a world of the game's own land shows round the player. The server sends three fewer.
     private static final int LAND_SIGHT = 12;
     private static final int OPENING_SIGHT = 5;
@@ -272,10 +274,12 @@ public final class Rig {
         } catch (Throwable thrown) {
             failure = failure == null ? "The keys could not be let go. " + describe(thrown) : failure;
         }
+        List<LogFile.Entry> logged = log.readNew();
         if (failure != null) {
             noteWhatWasSaid(said);
+            noteLostServer(logged);
         }
-        List<String> faults = faultsSince();
+        List<String> faults = faultsIn(logged);
         if (failure == null && !faults.isEmpty()) {
             failure = String.join(JOIN, faults);
         } else if (failure != null && !faults.isEmpty()) {
@@ -313,6 +317,15 @@ public final class Rig {
         }
     }
 
+    // A server that is gone fails a case for no reason the case can see.
+    private void noteLostServer(List<LogFile.Entry> logged) {
+        for (LogFile.Entry entry : logged) {
+            if (entry.text().startsWith(LOST_SERVER)) {
+                notes.add("The game lost the server with " + entry.firstLine().substring(LOST_SERVER.length()));
+            }
+        }
+    }
+
     private static Verdict verdict(String known, String failure) {
         if (failure == null) {
             return Verdict.PASSED;
@@ -336,9 +349,9 @@ public final class Rig {
         return first + JOIN + second;
     }
 
-    private List<String> faultsSince() {
+    private List<String> faultsIn(List<LogFile.Entry> logged) {
         List<String> told = new ArrayList<>();
-        List<LogRules.Fault> faults = rules.faults(log.readNew());
+        List<LogRules.Fault> faults = rules.faults(logged);
         for (LogRules.Fault fault : faults.subList(0, Math.min(MOST_FAULTS_TOLD, faults.size()))) {
             told.add("The log holds " + fault.brief());
         }

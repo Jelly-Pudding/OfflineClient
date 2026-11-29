@@ -60,11 +60,11 @@ public final class ChestStealer extends Module {
         "Draws Steal and Dump buttons above every container screen.", true)
         .under(automatic);
     private final NumberSetting delay = new NumberSetting("Delay",
-        "Milliseconds between each item grab.", 50, 0, 500, 10, "ms");
+        "Milliseconds between each item grab.", 50, 0, 500, 10, " ms");
     private final NumberSetting initialDelay = new NumberSetting("Initial delay",
-        "Milliseconds to wait before the first grab of a container.", 50, 0, 1000, 10, "ms");
+        "Milliseconds to wait before the first grab of a container.", 50, 0, 1000, 10, " ms");
     private final NumberSetting jitter = new NumberSetting("Jitter",
-        "Adds up to this many milliseconds at random to each grab.", 50, 0, 500, 10, "ms");
+        "Adds up to this many milliseconds at random to each grab.", 50, 0, 500, 10, " ms");
     private final NumberSetting perTick = new NumberSetting("Stacks per tick",
         "How many stacks move in one tick once the delay allows.", 1, 1, 27, 1);
     private final EnumSetting<ListMode> listMode = ListMode.setting("List mode", ListMode.BLACKLIST,
@@ -73,7 +73,7 @@ public final class ChestStealer extends Module {
         "The items the list applies to. Click to pick them.", BuiltInRegistries.ITEM,
         List.of());
     private final NumberSetting smallest = new NumberSetting("Smallest stack",
-        "Container stacks below this share of a full stack are left behind.", 0, 0, 100, 5, " %")
+        "Container stacks below this share of a full stack are left behind.", 0, 0, 100, 5, "%")
         .max(PERCENT);
     private final BoolSetting furnaceInputs = new BoolSetting("Furnace inputs",
         "Also takes the fuel and what is cooking out of furnaces and brewing stands.", false);

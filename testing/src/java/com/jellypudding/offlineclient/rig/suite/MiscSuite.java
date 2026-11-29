@@ -12,8 +12,9 @@ import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.setting.ActionSetting;
 import com.jellypudding.offlineclient.setting.ChoiceListSetting;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.ChatFormatting;
 import com.sun.net.httpserver.HttpServer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.client.gui.screens.inventory.BeaconScreen;
@@ -94,6 +95,7 @@ public final class MiscSuite implements Suite {
     private static final int SONG_TICKS = 600;
     private static final int CHAT_TICKS = 15;
     private static final int IDLE_TICKS = 300;
+    private static final String REDUCED_DEBUG = "gamerule reduced_debug_info ";
     private static final int BOOK_TICKS = 300;
     private static final int RAIN_TICKS = 300;
 
@@ -122,6 +124,8 @@ public final class MiscSuite implements Suite {
         plays.put("PacketLogger writes the packets you pick to chat", this::packetLogger);
         plays.put("BookBot writes and signs the book in your hand", this::bookBot);
         plays.put("AntiAFK jumps whilst you stand idle", this::antiAfk);
+        plays.put("AntiAFK moves on through the hotbar and the server follows", this::antiAfkSlots);
+        plays.put("ClearView shows the whole debug screen where the server asks for less", this::wholeDebugScreen);
         plays.put("NoStatusEffects hides an effect the server keeps", this::noStatusEffects);
         plays.put("Weather clears the rain you see", this::weather);
         plays.put("WorldMap opens its map on the Map key", this::worldMap);
@@ -189,8 +193,6 @@ public final class MiscSuite implements Suite {
     private void conceal(Rig rig) {
         rig.client().enable("Speed");
         rig.ticks(SEEN_TICKS);
-        // A line of chat from an earlier case may name Speed too.
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
         boolean shown = writes(rig, "conceal off", "Speed");
         rig.client().enable("Conceal");
         rig.ticks(SEEN_TICKS);
@@ -224,7 +226,7 @@ public final class MiscSuite implements Suite {
     }
 
     private static void said(Rig rig, String words) {
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+        rig.client().clearChat();
         rig.client().say(words);
         rig.ticks(CHAT_TICKS);
     }
@@ -285,6 +287,38 @@ public final class MiscSuite implements Suite {
         int took = rig.until("a jump with no key held", IDLE_TICKS, mc -> mc.player.getY() > home.getY() + 0.2);
         rig.ticks(SEEN_TICKS);
         rig.note("It jumped after " + took + " ticks of standing idle");
+    }
+
+    private void antiAfkSlots(Rig rig) {
+        int first = rig.ask(mc -> mc.player.getInventory().getSelectedSlot());
+        rig.client().set("AntiAFK", "Interval", "1");
+        rig.client().set("AntiAFK", "Jump", "off");
+        rig.client().set("AntiAFK", "Switch slot", "on");
+        rig.client().enable("AntiAFK");
+        int took = rig.until("the hand to move to another slot", IDLE_TICKS,
+            mc -> mc.player.getInventory().getSelectedSlot() != first);
+        rig.client().disable("AntiAFK");
+        rig.ticks(SEEN_TICKS);
+        int held = rig.ask(mc -> mc.player.getInventory().getSelectedSlot());
+        String told = rig.world().facts().get("slot");
+        rig.note("The hand moved after " + took + " ticks of standing idle");
+        rig.expect(Integer.toString(held).equals(told), "The server holds slot " + told + " and the game slot "
+            + held);
+    }
+
+    private void wholeDebugScreen(Rig rig) {
+        World world = rig.world();
+        world.command(REDUCED_DEBUG + "true");
+        try {
+            rig.ticks(SEEN_TICKS);
+            boolean reduced = rig.ask(Minecraft::showOnlyReducedInfo);
+            rig.client().enable("ClearView");
+            boolean still = rig.ask(Minecraft::showOnlyReducedInfo);
+            rig.expect(reduced, "The game did not reduce its debug screen at the server's word. That proves nothing");
+            rig.expect(!still, "The debug screen stayed reduced with ClearView on");
+        } finally {
+            world.command(REDUCED_DEBUG + "false");
+        }
     }
 
     private void noStatusEffects(Rig rig) {
@@ -450,7 +484,7 @@ public final class MiscSuite implements Suite {
 
     private static boolean hears(Rig rig, String words) {
         World world = rig.world();
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+        rig.client().clearChat();
         world.command("tellraw " + world.player() + " \"" + words + "\"");
         rig.ticks(CHAT_TICKS);
         return writes(rig, "heard " + words, words);

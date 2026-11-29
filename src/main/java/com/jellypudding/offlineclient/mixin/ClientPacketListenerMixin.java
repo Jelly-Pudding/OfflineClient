@@ -21,12 +21,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.LocalChatSession;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -43,11 +43,6 @@ public abstract class ClientPacketListenerMixin {
     @Shadow
     private LocalChatSession chatSession;
 
-    // What the server asks for. The game's own test also needs the key service and a failed key
-    // fetch at start up makes it read false.
-    @Shadow
-    private boolean serverEnforcesSecureChat;
-
     // Privacy keeps the chat session from starting. Without one every line goes out unsigned.
     // A live session keeps its keys fresh because a server holding your key refuses unsigned lines.
     @Inject(method = "setKeyPair(Lnet/minecraft/world/entity/player/ProfileKeyPair;)V",
@@ -58,7 +53,7 @@ public abstract class ClientPacketListenerMixin {
         }
         Privacy privacy = Modules.get(Privacy.class);
         if (privacy != null
-            && privacy.holdsChatSession((ClientPacketListener) (Object) this, serverEnforcesSecureChat)) {
+            && privacy.holdsChatSession((ClientPacketListener) (Object) this)) {
             ci.cancel();
         }
     }
@@ -173,36 +168,20 @@ public abstract class ClientPacketListenerMixin {
     }
 
     @Inject(
-        method = "handleMovePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerPositionPacket;)V",
+        method = {"handleMovePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerPositionPacket;)V",
+            "handleRotatePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerRotationPacket;)V"},
         at = @At("HEAD"))
-    private void onMovePlayerHead(CallbackInfo ci) {
+    private void onServerTurnHead(CallbackInfo ci) {
         if (offlineclient$noRotateActive()) {
             offlineclient$saveRotation();
         }
     }
 
     @Inject(
-        method = "handleMovePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerPositionPacket;)V",
+        method = {"handleMovePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerPositionPacket;)V",
+            "handleRotatePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerRotationPacket;)V"},
         at = @At("RETURN"))
-    private void onMovePlayerReturn(CallbackInfo ci) {
-        if (offlineclient$noRotateActive()) {
-            offlineclient$restoreRotation();
-        }
-    }
-
-    @Inject(
-        method = "handleRotatePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerRotationPacket;)V",
-        at = @At("HEAD"))
-    private void onRotatePlayerHead(CallbackInfo ci) {
-        if (offlineclient$noRotateActive()) {
-            offlineclient$saveRotation();
-        }
-    }
-
-    @Inject(
-        method = "handleRotatePlayer(Lnet/minecraft/network/protocol/game/ClientboundPlayerRotationPacket;)V",
-        at = @At("RETURN"))
-    private void onRotatePlayerReturn(CallbackInfo ci) {
+    private void onServerTurnReturn(CallbackInfo ci) {
         if (offlineclient$noRotateActive()) {
             offlineclient$restoreRotation();
         }

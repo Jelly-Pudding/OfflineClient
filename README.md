@@ -53,7 +53,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 ## Modules
 
 <details>
-<summary><b>Combat</b> (52)</summary>
+<summary><b>Combat</b> (53)</summary>
 
 | Module | What it does |
 | --- | --- |
@@ -62,6 +62,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | AimAssist | Turns your view towards whatever you are fighting. |
 | Criticals | Makes every melee hit a critical hit. |
 | Knockback | Makes every hit knock the target as far as a sprinting hit and the way you choose. |
+| NoMissCooldown | Drops a click that would hit nothing and your attack cooldown keeps its charge. A plugin that acts on a swing at thin air no longer sees one. |
 | AutoWeapon | Switches to your strongest sword or axe when you attack. |
 | AttributeSwap | Swaps to your best item for the hit the moment you attack. |
 | Hitboxes | Makes entities and small blocks easier to hit by growing their boxes. |
@@ -113,7 +114,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 </details>
 
 <details>
-<summary><b>Movement</b> (40)</summary>
+<summary><b>Movement</b> (42)</summary>
 
 | Module | What it does |
 | --- | --- |
@@ -129,6 +130,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | ElytraBoost | Its bind fires a firework rocket whilst you glide. |
 | AutoWasp | Flies you at a player on your elytra. |
 | Glide | Slows your fall into a controlled drift. |
+| LevitationControl | Lets you rise and sink as you please whilst you levitate. |
 | AutoJump | Jumps for you whenever you are on the ground. |
 | NoJumpDelay | Jumps again the moment you land whilst you hold jump. |
 | HighJump | Lets you jump higher than normal. |
@@ -143,6 +145,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | QuickClimb | Lets you climb ladders and vines and powder snow much faster. |
 | Slippy | Makes the ground as slippery as ice or worse. |
 | Sneak | Keeps you sneaking. |
+| SnapTap | Lets the movement key you pressed last win whilst you hold two that pull opposite ways. |
 | EdgeGuard | Stops you from going over edges without the sneak slowdown. |
 | HoleSnap | Stops your movement over a hole and drops you straight in. |
 | AntiVoid | Stops you falling into the void. |
@@ -161,7 +164,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 </details>
 
 <details>
-<summary><b>Render</b> (64)</summary>
+<summary><b>Render</b> (66)</summary>
 
 | Module | What it does |
 | --- | --- |
@@ -202,6 +205,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | FreeLook | Lets you look around without turning your body. |
 | Zoom | Zooms your view. |
 | CameraTweaks | Pulls the third person camera further out and through walls. |
+| AspectRatio | Draws the world as if your window had another shape. |
 | NoHurtCam | Removes the camera tilt when you take damage. |
 | RemoteView | Shows the world through the eyes of another player or mob. |
 | Waypoints | Marks the coordinates you saved in the world. |
@@ -226,6 +230,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | HandView | Reshapes and repositions your first person hands. |
 | NoShieldOverlay | Moves a held shield down out of your view. |
 | BlockSelection | Recolours the outline on the block you are looking at. |
+| Crosshair | Draws a crosshair you shape yourself in place of the game's own. |
 | NoBackground | Removes the dark tint behind inventory screens. |
 | Blur | Blurs the world behind menus and fades the blur in and out. |
 | BossStack | Stacks boss bars that share a name and tightens the gap between them. |
@@ -233,7 +238,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 </details>
 
 <details>
-<summary><b>Player</b> (46)</summary>
+<summary><b>Player</b> (47)</summary>
 
 | Module | What it does |
 | --- | --- |
@@ -280,6 +285,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | PortalMenus | Keeps your inventory and chat open whilst you stand in a portal. |
 | Rotation | Locks your view to a chosen angle or places blocks as if you looked a chosen way. |
 | NoRotate | Stops the server from turning your head on teleports. |
+| NoSlotSwitch | Keeps the slot you hold when the server tries to change it. |
 | Follow | Walks after another player or an entity you pick. |
 | AutoDoors | Opens doors and gates in your way and shuts them behind you. |
 | AutoFish | Casts and reels the fishing rod for you. |
@@ -377,7 +383,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 </details>
 
 <details>
-<summary><b>Misc</b> (46)</summary>
+<summary><b>Misc</b> (47)</summary>
 
 | Module | What it does |
 | --- | --- |
@@ -407,6 +413,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 | Webhook | Sends the alerts you pick to a webhook address. |
 | Streamers | Checks whether the players online are streaming live under the same name. |
 | Spam | Sends chat messages on a timer. |
+| Announcer | Tells the server now and then what you have been up to. |
 | ChatBot | Answers players and the server in chat by rules you set or with a chat model. |
 | MessageAura | Whispers a line to players who come into view or to everyone on the tab list. |
 | MassTPA | Sends a teleport request to every player on the server. |

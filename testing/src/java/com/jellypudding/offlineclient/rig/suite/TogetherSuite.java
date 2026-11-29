@@ -5,14 +5,12 @@ import com.jellypudding.offlineclient.module.ExclusivityGroup;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Rig;
-import com.jellypudding.offlineclient.rig.core.RigClock;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
 import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.duo.Duo;
 import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,7 +28,6 @@ import java.util.Set;
 public final class TogetherSuite implements Suite {
 
     private static final String NAME = "Together";
-    private static final String SURVIVAL = "survival";
     private static final String LEAVES = " leaves the game as it found it";
     private static final String CLASH = " modules switch each other off";
     private static final String EVERY = "Every ";
@@ -48,10 +45,6 @@ public final class TogetherSuite implements Suite {
     private static final int BUSY_TICKS = 60;
     // Blink sends what it held a tick at a time and takes as long over it as it held.
     private static final int SETTLE_TICKS = 200;
-    // Five times the pace of the game. Nothing in the blanket cases measures time.
-    private static final float HURRY = 5;
-    private static final int SMALL_WIDTH = 480;
-    private static final int SMALL_HEIGHT = 270;
     private static final long CROWD_SEED = 20261115;
     private static final int CROWD_SIZE = 8;
     private static final int LONE_CROWDS = 40;
@@ -86,7 +79,6 @@ public final class TogetherSuite implements Suite {
         Grounds.play(rig, NAME, plays.plays(), stage -> plays.standOn(stage.home()));
     }
 
-    // Survival with the kit and two mobs gives a module something to work on.
     private static void alone(Rig rig, List<Module> modules) {
         List<Case> cases = new ArrayList<>();
         for (Module module : modules) {
@@ -113,28 +105,10 @@ public final class TogetherSuite implements Suite {
         if (wanted.isEmpty()) {
             return;
         }
-        int[] size = rig.ask(mc -> new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()});
-        rig.openWorld(WorldCreationUiState.SelectedGameMode.CREATIVE);
-        rig.frames().drawAt(SMALL_WIDTH, SMALL_HEIGHT);
-        rig.local().hurry(HURRY);
-        Stage stage = new Stage(rig);
-        standsOn[0] = stage;
-        try {
-            rig.world().gameMode(SURVIVAL);
-            for (Case each : wanted) {
-                stage.reset(true);
-                rig.run(NAME, each);
-                if (!stage.worldStands()) {
-                    stage.reopen(WorldCreationUiState.SelectedGameMode.CREATIVE);
-                    rig.local().hurry(HURRY);
-                    rig.world().gameMode(SURVIVAL);
-                }
-            }
-        } finally {
-            RigClock.set(RigClock.NORMAL);
-            rig.frames().drawAt(size[0], size[1]);
-            rig.closeWorld();
-        }
+        Blanket.unwatched(rig, stage -> {
+            standsOn[0] = stage;
+            Blanket.play(rig, NAME, stage, wanted);
+        });
     }
 
     private static void served(Rig rig, List<Module> modules) {

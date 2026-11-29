@@ -7,7 +7,6 @@ import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.duo.Duo;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
@@ -68,7 +67,6 @@ final class Lifecycle {
     private static final int ALONE_TICKS = 8;
     private static final int DEATH_TICKS = 60;
     private static final int SETTLE_TICKS = 200;
-    private static final float HURRY = 5;
 
     private interface Event {
 
@@ -99,9 +97,7 @@ final class Lifecycle {
                 duo.rejoin();
                 return;
             }
-            stage.reopen(WorldCreationUiState.SelectedGameMode.CREATIVE);
-            rig.local().hurry(HURRY);
-            rig.world().gameMode(SURVIVAL);
+            Blanket.renew(rig, stage, SURVIVAL);
         });
         return events;
     }
@@ -196,13 +192,14 @@ final class Lifecycle {
                     + count + " times"));
             }
         } finally {
+            // The rule goes back first. A case that lost its player fails further down.
+            if (dead) {
+                world.command(KEEP_INVENTORY + false);
+            }
             hands.stop(rig);
             switchOff(rig, on);
             Stage.revive(rig);
             world.gameMode(SURVIVAL);
-            if (dead) {
-                world.command(KEEP_INVENTORY + false);
-            }
         }
         rig.note(on.size() + " modules were on at once and " + alone + " were then tried alone");
         rig.expect(loud.isEmpty(), "The hands sent " + loud);

@@ -384,7 +384,7 @@ public final class Scaffold extends Module {
     // A block laid now would cut a meal short. A player on the ground can be held at the end of
     // the bridge until it is over. One in the air would fall and gets the block.
     private boolean waitsForHand() {
-        return Hands.slotsTaken() && (!layer.is(Layer.FLOOR) || mc.player.onGround());
+        return Hands.slotsTakenOrEating() && (!layer.is(Layer.FLOOR) || mc.player.onGround());
     }
 
     private InteractionHand handFor(BlockPos target) {

@@ -6,6 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -212,6 +213,16 @@ public final class LocalWorld extends World {
             FoodData food = server.getPlayerList().getPlayers().getFirst().getFoodData();
             food.setFoodLevel(points);
             food.setSaturation(0);
+        });
+    }
+
+    @Override
+    public void pickSlot(int slot) {
+        told();
+        single.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getInventory().setSelectedSlot(slot);
+            player.connection.send(new ClientboundSetHeldSlotPacket(slot));
         });
     }
 

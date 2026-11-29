@@ -7,7 +7,6 @@ import com.jellypudding.offlineclient.event.events.TickEvent;
 import com.jellypudding.offlineclient.event.events.VehicleTickEvent;
 import com.jellypudding.offlineclient.module.Category;
 import com.jellypudding.offlineclient.module.Module;
-import com.jellypudding.offlineclient.modules.player.InvWalk;
 import com.jellypudding.offlineclient.path.PathWalker;
 import com.jellypudding.offlineclient.path.Trip;
 import com.jellypudding.offlineclient.setting.BoolSetting;
@@ -16,7 +15,6 @@ import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.LoadedChunks;
 import com.jellypudding.offlineclient.util.Modules;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -236,9 +234,7 @@ public final class AutoWalk extends Module {
     }
 
     private boolean pressedMovementKey() {
-        Screen screen = mc.gui.screen();
-        InvWalk invWalk = Modules.active(InvWalk.class);
-        boolean listen = screen == null || (invWalk != null && invWalk.allows(screen));
+        boolean listen = Modules.keysSteer();
         List<KeyMapping> keys = movementKeys();
         boolean pressed = false;
         for (int i = 0; i < keys.size(); i++) {

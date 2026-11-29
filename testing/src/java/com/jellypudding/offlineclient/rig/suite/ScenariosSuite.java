@@ -29,6 +29,9 @@ public final class ScenariosSuite implements Suite {
         WorldCreationUiState.SelectedGameMode.CREATIVE;
     private static final String SURVIVAL = "survival";
     private static final int USE = InputConstants.MOUSE_BUTTON_RIGHT;
+    private static final int ATTACK = InputConstants.MOUSE_BUTTON_LEFT;
+    // A hand reaches four and a half blocks.
+    private static final int OUT_OF_REACH = 8;
     private static final int SETTLE_TICKS = 20;
 
     private static final String LEAVES = "oak_leaves[persistent=true]";
@@ -78,6 +81,8 @@ public final class ScenariosSuite implements Suite {
                 ScenariosSuite::clickTpTree),
             Case.of("ClickTp puts you beside a wall when a block sits on the one you click",
                 ScenariosSuite::clickTpWall),
+            Case.of("ClickTp takes an attack click past the reach of a hand whilst NoMissCooldown is on",
+                ScenariosSuite::clickTpPastAMiss),
             Case.of("NoFall Place breaks a deadly fall with water and puts the hotbar back",
                 each -> noFallPlace(each, true)),
             Case.of("NoFall Place stays on the bucket with Switch back off", each -> noFallPlace(each, false)),
@@ -130,14 +135,33 @@ public final class ScenariosSuite implements Suite {
             "The player does not stand on the ground beside the face that was clicked");
     }
 
-    // Uses the hand on the south face of a block with ClickTp on and hands back where the trip ended.
+    // The game calls a click at a block out of reach a miss. NoMissCooldown drops a miss and
+    // only once no other module took the click.
+    private static void clickTpPastAMiss(Rig rig) {
+        World world = rig.world();
+        BlockPos home = home(rig);
+        world.gameMode(SURVIVAL);
+        BlockPos far = home.offset(0, 0, -OUT_OF_REACH);
+        world.setBlock(far, "stone");
+        rig.client().set("ClickTp", "Click", "attack");
+        rig.client().enable("NoMissCooldown");
+        Vec3 stands = clickSouthFace(rig, far, "the far block", ATTACK);
+        rig.expect(stands.distanceTo(Vec3.atBottomCenterOf(far.above())) < ON_TOP,
+            "The click never reached ClickTp and the player does not stand on the far block");
+    }
+
     private static Vec3 clickSouthFace(Rig rig, BlockPos block, String called) {
+        return clickSouthFace(rig, block, called, USE);
+    }
+
+    // Clicks the south face of a block with ClickTp on and hands back where the trip ended.
+    private static Vec3 clickSouthFace(Rig rig, BlockPos block, String called, int button) {
         rig.client().enable("ClickTp");
         rig.controls().aimAt(Vec3.atCenterOf(block).add(0, 0, 0.5));
         HitResult aimed = rig.ask(mc -> mc.player.pick(LONG_AIM, 1, false));
         rig.expect(aimed instanceof BlockHitResult hit && hit.getBlockPos().equals(block)
             && hit.getDirection() == Direction.SOUTH, "The crosshair is not on the south face of " + called);
-        rig.controls().click(USE);
+        rig.controls().click(button);
         rig.ticks(2);
         rig.until("the trip to end", TRIP_TICKS, mc -> !Hop.travelling());
         rig.ticks(SETTLE_TICKS);

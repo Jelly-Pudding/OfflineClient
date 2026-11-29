@@ -29,6 +29,9 @@ import com.jellypudding.offlineclient.worldgen.StructureChests;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
@@ -40,9 +43,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
-import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
-import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
-import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.DropperBlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
@@ -66,6 +66,20 @@ public final class ChestEsp extends Module {
 
     // A vehicle keeps its entity. A block keeps the boxes of its shape whilst the shader draws it.
     private record Target(BlockPos pos, AABB box, int color, boolean modelled, Entity vehicle, List<AABB> shape) {
+    }
+
+    // One kind of container with the switch that shows it and the colour it is drawn in.
+    private record Kind(Class<?> type, BoolSetting shown, ColorSetting color) {
+
+        // Nought for no container at all and for a kind that is switched off.
+        private static int colorOf(List<Kind> kinds, Object container) {
+            for (Kind kind : kinds) {
+                if (kind.type.isInstance(container)) {
+                    return kind.shown.isOn() ? kind.color.getColor() : 0;
+                }
+            }
+            return 0;
+        }
     }
 
     // One sixteenth of a block. Chest models sit this far in from the block edge.
@@ -166,6 +180,26 @@ public final class ChestEsp extends Module {
         "Chunk radius to scan around you.", 4, 1, 8, 1, " chunks");
     private final HeightBand band = new HeightBand("containers");
 
+    // A subclass stands before its parent. A trapped chest is a chest and a dropper a dispenser.
+    private final List<Kind> blockKinds = List.of(
+        new Kind(TrappedChestBlockEntity.class, trappedChests, trappedColor),
+        new Kind(ChestBlockEntity.class, chests, chestColor),
+        new Kind(EnderChestBlockEntity.class, enderChests, enderColor),
+        new Kind(ShulkerBoxBlockEntity.class, shulkers, shulkerColor),
+        new Kind(BarrelBlockEntity.class, barrels, barrelColor),
+        new Kind(AbstractFurnaceBlockEntity.class, furnaces, furnaceColor),
+        new Kind(HopperBlockEntity.class, hoppers, hopperColor),
+        new Kind(DropperBlockEntity.class, droppers, dropperColor),
+        new Kind(DispenserBlockEntity.class, dispensers, dispenserColor),
+        new Kind(CrafterBlockEntity.class, crafters, crafterColor),
+        new Kind(BrewingStandBlockEntity.class, brewingStands, brewingColor),
+        new Kind(ChiseledBookShelfBlockEntity.class, bookshelves, bookshelfColor),
+        new Kind(DecoratedPotBlockEntity.class, pots, potColor));
+    private final List<Kind> vehicleKinds = List.of(
+        new Kind(MinecartChest.class, chestCarts, chestCartColor),
+        new Kind(MinecartHopper.class, hopperCarts, hopperCartColor),
+        new Kind(AbstractChestBoat.class, chestBoats, chestBoatColor));
+
     private final List<Target> targets = new ArrayList<>();
     private final OpenedContainers opened = new OpenedContainers();
     // Glow colour by position for the block entity renderer mixin. Replaced whole each tick.
@@ -227,7 +261,7 @@ public final class ChestEsp extends Module {
 
     @Subscribe
     private void onPacketSend(PacketSendEvent event) {
-        opened.noteClick(event.getPacket(), blockEntity -> colorFor(blockEntity) != 0);
+        opened.noteClick(event.getPacket(), blockEntity -> Kind.colorOf(blockKinds, blockEntity) != 0);
     }
 
     @Subscribe
@@ -257,7 +291,7 @@ public final class ChestEsp extends Module {
                 }
             }
         }
-        if (chestCarts.isOn() || hopperCarts.isOn() || chestBoats.isOn()) {
+        if (vehicleKinds.stream().anyMatch(kind -> kind.shown().isOn())) {
             collectVehicles();
         }
         glows = mode.is(Mode.GLOW) ? glowMap() : Map.of();
@@ -281,7 +315,7 @@ public final class ChestEsp extends Module {
 
     private void collectBlocks(LevelChunk chunk) {
         for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
-            int color = colorFor(blockEntity);
+            int color = Kind.colorOf(blockKinds, blockEntity);
             if (color == 0) {
                 continue;
             }
@@ -332,7 +366,7 @@ public final class ChestEsp extends Module {
 
     private void collectVehicles() {
         for (Entity entity : mc.level.entitiesForRendering()) {
-            int color = vehicleColorFor(entity);
+            int color = Kind.colorOf(vehicleKinds, entity);
             if (color != 0 && band.contains(entity.getY())) {
                 targets.add(new Target(null, entity.getBoundingBox(), color, false, entity, List.of()));
             }
@@ -373,70 +407,10 @@ public final class ChestEsp extends Module {
         return village;
     }
 
-    private int vehicleColorFor(Entity entity) {
-        if (entity instanceof MinecartChest) {
-            return chestCarts.isOn() ? chestCartColor.getColor() : 0;
-        }
-        if (entity instanceof MinecartHopper) {
-            return hopperCarts.isOn() ? hopperCartColor.getColor() : 0;
-        }
-        if (entity instanceof AbstractChestBoat) {
-            return chestBoats.isOn() ? chestBoatColor.getColor() : 0;
-        }
-        return 0;
-    }
-
     // The chest model is a pixel in from each side and two pixels short of the top.
     private static AABB chestBox(BlockPos pos) {
         return new AABB(pos.getX() + PIXEL, pos.getY(), pos.getZ() + PIXEL,
             pos.getX() + 1 - PIXEL, pos.getY() + 1 - 2 * PIXEL, pos.getZ() + 1 - PIXEL);
-    }
-
-    // Subclasses are tested before their parents.
-    private int colorFor(BlockEntity blockEntity) {
-        if (blockEntity instanceof TrappedChestBlockEntity) {
-            return trappedChests.isOn() ? trappedColor.getColor() : 0;
-        }
-        if (blockEntity instanceof ChestBlockEntity) {
-            return chests.isOn() ? chestColor.getColor() : 0;
-        }
-        if (blockEntity instanceof EnderChestBlockEntity) {
-            return enderChests.isOn() ? enderColor.getColor() : 0;
-        }
-        if (blockEntity instanceof ShulkerBoxBlockEntity) {
-            return shulkers.isOn() ? shulkerColor.getColor() : 0;
-        }
-        if (blockEntity instanceof BarrelBlockEntity) {
-            return barrels.isOn() ? barrelColor.getColor() : 0;
-        }
-        return otherColorFor(blockEntity);
-    }
-
-    // A dropper is a kind of dispenser. It has to be asked about first.
-    private int otherColorFor(BlockEntity blockEntity) {
-        if (blockEntity instanceof AbstractFurnaceBlockEntity) {
-            return furnaces.isOn() ? furnaceColor.getColor() : 0;
-        }
-        if (blockEntity instanceof HopperBlockEntity) {
-            return hoppers.isOn() ? hopperColor.getColor() : 0;
-        }
-        if (blockEntity instanceof DropperBlockEntity) {
-            return droppers.isOn() ? dropperColor.getColor() : 0;
-        }
-        if (blockEntity instanceof DispenserBlockEntity) {
-            return dispensers.isOn() ? dispenserColor.getColor() : 0;
-        }
-        if (blockEntity instanceof CrafterBlockEntity) {
-            return crafters.isOn() ? crafterColor.getColor() : 0;
-        }
-        if (blockEntity instanceof BrewingStandBlockEntity) {
-            return brewingStands.isOn() ? brewingColor.getColor() : 0;
-        }
-        if (blockEntity instanceof ChiseledBookShelfBlockEntity) {
-            return bookshelves.isOn() ? bookshelfColor.getColor() : 0;
-        }
-        return blockEntity instanceof DecoratedPotBlockEntity && pots.isOn()
-            ? potColor.getColor() : 0;
     }
 
     @Subscribe

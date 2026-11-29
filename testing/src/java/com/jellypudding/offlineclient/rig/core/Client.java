@@ -116,6 +116,11 @@ public final class Client {
         });
     }
 
+    // Takes every line off the chat on the screen. What was said stays on record.
+    public void clearChat() {
+        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+    }
+
     public int chatMark() {
         return ChatTap.mark();
     }

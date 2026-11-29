@@ -79,6 +79,7 @@ final class TogetherPlays {
     private static final float NORTH = 180;
     // Steep enough for the crosshair to rest on the ground a block ahead.
     private static final float AT_THE_GROUND = 60;
+    private static final float AT_THE_SKY = -80;
     private static final int SOUL_SAND = 4;
     private static final int PATTERN = 25;
     private static final int STACK = 64;
@@ -138,7 +139,7 @@ final class TogetherPlays {
             this::surroundInAFight);
         plays.put("Scaffold holds the floor beside a husk and KillAura wastes no weak hit", this::scaffoldBesideAHusk);
         plays.put("AutoEat gets a meal down whilst Scaffold lays the bridge under your feet",
-            rig -> mealOnTheBridge(rig, false));
+            rig -> mealOnTheBridge(rig, Diner.AUTOEAT));
         plays.put("KillAura takes the sword for the fight and AutoTool hands Nuker the pickaxe after",
             this::swordThenPickaxe);
         plays.put("Freecam leaves the body standing and KillAura guards it", this::freecamGuarded);
@@ -161,6 +162,8 @@ final class TogetherPlays {
         plays.put("Goto walks on to its goal whilst AutoEat eats and KillAura fights a husk on the way",
             this::walkWithHelpers);
         plays.put("Flight keeps clear of the kick for floating whilst Freecam has the keys", this::hoverInFreecam);
+        plays.put("LevitationControl holds the body at its height whilst Freecam has the keys",
+            this::levitateInFreecam);
         plays.put("Nuker digs on whilst Flight holds you in the air", this::digFromTheAir);
         plays.put("AutoTool takes the pickaxe for a block and AutoWeapon the sword for a husk", this::toolThenWeapon);
         plays.put("AutoTotem puts up a second totem after a pop and KillAura fights on", this::secondTotem);
@@ -171,11 +174,16 @@ final class TogetherPlays {
         plays.put("Freecam holds back the use that AutoClicker holds in your place", this::clickerInFreecam);
         plays.put("AutoWither waits for your own click whilst AutoEat has a meal", this::witherWaitsOutAMeal);
         plays.put("AutoEat gets a meal down from the offhand whilst Scaffold lays the bridge",
-            rig -> mealOnTheBridge(rig, true));
+            rig -> mealOnTheBridge(rig, Diner.AUTOEAT_FROM_THE_OFFHAND));
+        plays.put("A meal you eat by hand goes down whilst Scaffold lays the bridge",
+            rig -> mealOnTheBridge(rig, Diner.THE_PLAYER));
         plays.put("AutoBuild finishes its pattern whilst AutoEat has a meal", this::builtThroughAMeal);
         plays.put("AutoTool waits with the pickaxe whilst Multitask lets you eat and mine at once",
             this::mealWhilstMining);
-        plays.put("Staircase waits on its steps whilst AutoEat has a meal and climbs on after", this::mealOnTheStairs);
+        plays.put("Staircase waits on its steps whilst AutoEat has a meal and climbs on after",
+            rig -> mealOnTheStairs(rig, false));
+        plays.put("Staircase waits on its steps whilst you eat by hand and climbs on after",
+            rig -> mealOnTheStairs(rig, true));
         plays.put("BookBot leaves the hand to a meal and signs its book after", this::mealBeforeTheBook);
         plays.put("AutoEat waits behind a raised shield and has its meal once it is lowered", this::mealAfterTheShield);
         plays.put("AutoEat has its meal with a chest under the crosshair and the chest stays shut",
@@ -278,25 +286,42 @@ final class TogetherPlays {
             + " The client said " + rig.client().saidSince(mark));
     }
 
+    // Who eats on the bridge. The player's own meal comes from the offhand since the hand in
+    // front holds the blocks.
+    private enum Diner { AUTOEAT, AUTOEAT_FROM_THE_OFFHAND, THE_PLAYER }
+
     // The walk is out over the drop before the hunger comes. Every block from there is one
     // Scaffold has to lay. A change of slot ends a meal from the main hand. A Paper server ends
     // a meal from either hand when a click on a block comes in.
-    private void mealOnTheBridge(Rig rig, boolean fromOffhand) {
+    private void mealOnTheBridge(Rig rig, Diner diner) {
         World world = rig.world();
         perch(rig);
         Props.hold(rig, 0, COBBLE + " " + STACK);
-        if (fromOffhand) {
-            Props.wear(rig, OFFHAND, BEEF + " " + BEEF_GIVEN);
-        } else {
+        if (diner == Diner.AUTOEAT) {
             world.hotbar(1, BEEF + " " + BEEF_GIVEN);
+        } else {
+            Props.wear(rig, OFFHAND, BEEF + " " + BEEF_GIVEN);
         }
-        enable(rig, "Scaffold", "AutoEat");
+        rig.client().enable("Scaffold");
+        if (diner != Diner.THE_PLAYER) {
+            rig.client().enable("AutoEat");
+        }
         rig.ticks(SEEN_TICKS);
         rig.controls().hold(FORWARD);
         rig.ticks(SEEN_TICKS * 2);
         Vec3 from = rig.ask(mc -> mc.player.position());
         world.foodLevel(PECKISH);
-        Meal meal = watchMeal(rig, BRIDGE_TICKS);
+        Meal meal;
+        if (diner == Diner.THE_PLAYER) {
+            rig.controls().holdMouse(USE);
+        }
+        try {
+            meal = watchMeal(rig, BRIDGE_TICKS);
+        } finally {
+            if (diner == Diner.THE_PLAYER) {
+                rig.controls().releaseMouse(USE);
+            }
+        }
         Vec3 fedAt = rig.ask(mc -> mc.player.position());
         rig.ticks(RUN_TICKS);
         rig.controls().release(FORWARD);
@@ -336,17 +361,34 @@ final class TogetherPlays {
     }
 
     // A step went down every few ticks of the climb and each one used to end the meal.
-    private void mealOnTheStairs(Rig rig) {
+    private void mealOnTheStairs(Rig rig, boolean byHand) {
         World world = rig.world();
         Props.hold(rig, 0, COBBLE + " " + STACK);
-        world.hotbar(1, BEEF + " " + BEEF_GIVEN);
+        if (byHand) {
+            Props.wear(rig, OFFHAND, BEEF + " " + BEEF_GIVEN);
+        } else {
+            world.hotbar(1, BEEF + " " + BEEF_GIVEN);
+            rig.client().enable("AutoEat");
+        }
         rig.client().set("Staircase", "Walk for you", ON);
         rig.client().set("Staircase", "Start paused", "off");
-        enable(rig, "Staircase", "AutoEat");
+        rig.client().enable("Staircase");
         try {
             rig.until("the first step up", WORK_TICKS, mc -> mc.player.getY() >= home.getY() + 1);
             world.foodLevel(PECKISH);
-            int fed = Props.await(rig, "AutoEat to eat on the stairs", MEAL_TICKS, () -> food(rig) > PECKISH);
+            if (byHand) {
+                // The click only reaches the offhand with no block under the crosshair.
+                rig.controls().look(NORTH, AT_THE_SKY);
+                rig.controls().holdMouse(USE);
+            }
+            int fed;
+            try {
+                fed = Props.await(rig, "the meal to go down on the stairs", MEAL_TICKS, () -> food(rig) > PECKISH);
+            } finally {
+                if (byHand) {
+                    rig.controls().releaseMouse(USE);
+                }
+            }
             double height = rig.ask(mc -> mc.player.getY());
             int climbed = rig.until("the stairs to go on three steps after the meal", WORK_TICKS,
                 mc -> mc.player.getY() >= height + 3);
@@ -1237,6 +1279,27 @@ final class TogetherPlays {
             - home.getY(), WORK_TICKS, sank));
         rig.expect(height - home.getY() >= 1, "Flight never lifted the body. That proves nothing");
         rig.expect(Math.abs(sank) < 1.5, "The body did not keep its height");
+    }
+
+    // Jump is held for the camera. The body must not climb with it.
+    private void levitateInFreecam(Rig rig) {
+        rig.world().command("effect give " + rig.world().player() + " levitation 60 1 true");
+        rig.client().enable("LevitationControl");
+        Motion.hold(rig, RUN_TICKS / 2, JUMP);
+        double height = rig.ask(mc -> mc.player.getY());
+        rig.client().enable("Freecam");
+        rig.controls().hold(JUMP);
+        try {
+            rig.ticks(RUN_TICKS);
+        } finally {
+            rig.controls().release(JUMP);
+        }
+        double rose = rig.ask(mc -> mc.player.getY()) - height;
+        rig.client().disable("Freecam");
+        rig.note(String.format(Locale.ROOT, "The body hung %.1f blocks up and rose %.2f whilst jump flew the camera",
+            height - home.getY(), rose));
+        rig.expect(height - home.getY() >= 1, "LevitationControl never lifted the body. That proves nothing");
+        rig.expect(Math.abs(rose) < 0.2, "The body climbed with the camera");
     }
 
     // Nuker has to stay with one block for as long as the air makes it take whilst Flight dips

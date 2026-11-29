@@ -7,6 +7,7 @@ import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -22,7 +23,7 @@ import java.util.Map;
 // One case for each combat module that a mob or the player's own gear can prove. The server
 // says whether the mob died and what the player wears and which blocks stand. What needs another
 // player to fight is in the Server suite.
-public final class CombatSuite implements Suite {
+public final class CombatSuite implements Suite, Guarded {
 
     private static final String NAME = "Combat";
     private static final String SLINGSHOT = "Slingshot makes an arrow hit much harder";
@@ -59,6 +60,8 @@ public final class CombatSuite implements Suite {
     private static final String SHARP_SWORD = SWORD + "[enchantments={\"minecraft:sharpness\":5}]";
     private static final String HOLDING = "holding";
     private static final float EAST = -90;
+    private static final float SKYWARD = -80;
+    private static final float AIM_APART = 15;
     private static final double AIMED = 8;
 
     private static final int SWORD_SLOT = 4;
@@ -119,8 +122,21 @@ public final class CombatSuite implements Suite {
     }
 
     @Override
+    public void standOn(BlockPos stageHome) {
+        home = stageHome;
+    }
+
+    // One play speaks of a world of your own alone.
+    @Override
+    public Map<String, Case.Body> servedPlays() {
+        Map<String, Case.Body> plays = plays();
+        plays.remove(SWAP_GAINS);
+        return plays;
+    }
+
+    @Override
     public void run(Rig rig) {
-        Grounds.play(rig, NAME, plays(), stage -> home = stage.home(),
+        Grounds.play(rig, NAME, plays(), stage -> standOn(stage.home()),
             Grounds.Limits.NONE.aloneOnly(SWAP_GAINS).knownOnServer(SLINGSHOT, SLINGSHOT_FAULT)
                 .knownOnServer(SKY_DROP, SKY_DROP_FAULT).holdsBack(SWAP_NEVER_WEAKER, SWAP_SPARES, BED_SAFE));
     }
@@ -129,6 +145,8 @@ public final class CombatSuite implements Suite {
         Map<String, Case.Body> plays = new LinkedHashMap<>();
         plays.put("KillAura kills a mob in reach", this::killAura);
         plays.put("TriggerBot kills the mob under the crosshair", this::triggerBot);
+        plays.put("KillAura looks at the part of the target you choose", this::killAuraAimsAt);
+        plays.put("NoMissCooldown keeps a click on thin air from restarting the cooldown", this::noMissCooldown);
         plays.put("TriggerBot with Only crits holds its swing until a jump makes the hit critical",
             this::triggerBotCrits);
         plays.put("AutoWeapon takes the sword out for a hit", this::autoWeapon);
@@ -182,6 +200,58 @@ public final class CombatSuite implements Suite {
         rig.client().enable("KillAura");
         int took = Props.await(rig, "the husk to die", KILL_TICKS, () -> Props.living(rig, HUSK) == 0);
         rig.note("The husk was dead after about " + took + " ticks");
+    }
+
+    // The husk stands two blocks off. Its feet lie well under the eyes of the player and its
+    // head about level with them.
+    private void killAuraAimsAt(Rig rig) {
+        Props.summon(rig, HUSK, home.north(2), TOUGH_STILL);
+        rig.client().set("KillAura", "Hostile mobs", ON);
+        rig.client().enable("KillAura");
+        float feet = pitchWhilstAimingAt(rig, "feet");
+        float head = pitchWhilstAimingAt(rig, "head");
+        rig.note("The server has the view " + feet + " degrees down for the feet and " + head + " for the head");
+        rig.expect(feet > head + AIM_APART, "The view for the feet was no lower than the view for the head");
+    }
+
+    private static float pitchWhilstAimingAt(Rig rig, String part) {
+        rig.client().set("KillAura", "Aim at", part);
+        rig.ticks(SEEN_TICKS * 2);
+        return Float.parseFloat(rig.world().facts().get("pitch"));
+    }
+
+    // A click at the sky restarts the cooldown of the sword in the game and a punch has the
+    // server restart it too.
+    private void noMissCooldown(Rig rig) {
+        Props.hold(rig, 0, SWORD);
+        rig.controls().look(EAST, SKYWARD);
+        PacketTally punches = new PacketTally(packet -> packet instanceof ServerboundPunchPacket);
+        punches.listen(rig);
+        try {
+            float missed = chargeAfterAClick(rig);
+            int sent = total(punches);
+            rig.client().enable("NoMissCooldown");
+            float kept = chargeAfterAClick(rig);
+            int held = total(punches);
+            rig.note("The cooldown stood at " + missed + " after a miss and at " + kept + " with the module");
+            rig.expect(missed < 1 && sent == 1, "A miss left the cooldown at " + missed + " and sent " + sent
+                + " punches without the module. That proves nothing");
+            rig.expect(kept >= 1, "The cooldown fell to " + kept + " after a click on thin air");
+            rig.expect(held == 0, "A click on thin air still sent " + held + " punches");
+        } finally {
+            punches.stop(rig);
+        }
+    }
+
+    private static float chargeAfterAClick(Rig rig) {
+        rig.until("the attack cooldown to fill", SWAP_TICKS, mc -> mc.player.getAttackStrengthScale(0) >= 1);
+        rig.controls().click(ATTACK);
+        rig.ticks(2);
+        return rig.ask(mc -> mc.player.getAttackStrengthScale(0));
+    }
+
+    private static int total(PacketTally tally) {
+        return tally.drain().values().stream().mapToInt(Integer::intValue).sum();
     }
 
     private void triggerBot(Rig rig) {

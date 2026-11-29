@@ -30,8 +30,8 @@ public final class ChatBotCommand extends Command {
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case KEY -> key(chatBot, args);
-            case FORGET -> forgetKey(chatBot, args);
-            case KEYS -> list();
+            case FORGET -> forget(args, ServerStore.modelKeys(), chatBot.modelHost(), "host", "key");
+            case KEYS -> listKeys(ServerStore.modelKeys(), "keys");
             default -> usage();
         }
     }
@@ -55,28 +55,6 @@ public final class ChatBotCommand extends Command {
         ServerStore.modelKeys().set(host, key);
         ChatUtil.message("§7Saved a key for §b" + host + "§7.");
         forgetTypedLine(key);
-    }
-
-    private void forgetKey(ChatBot chatBot, String[] args) {
-        if (args.length > 2) {
-            usage("chatbot forget [host]");
-            return;
-        }
-        String host = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : chatBot.modelHost();
-        if (host == null) {
-            usage("chatbot forget <host>");
-            return;
-        }
-        forget(ServerStore.modelKeys(), host, "key");
-    }
-
-    private static void list() {
-        List<String> hosts = ServerStore.modelKeys().servers();
-        if (hosts.isEmpty()) {
-            ChatUtil.message("§7No keys are saved.");
-            return;
-        }
-        ChatUtil.message("§3Keys saved for §b" + String.join("§7 §b", hosts));
     }
 
     @Override

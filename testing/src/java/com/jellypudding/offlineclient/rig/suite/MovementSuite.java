@@ -7,6 +7,7 @@ import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.suite.Motion.Moved;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.phys.Vec3;
@@ -15,12 +16,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.DoubleSupplier;
 
 // One case for each movement module. The test player moves by held keys and the server says where
 // it ended up. Each case plays in single player and again on a Paper server that checks every
 // move and kicks anybody who hangs in the air. A module passes against the plain move measured on
 // the same ground a moment before.
-public final class MovementSuite implements Suite {
+public final class MovementSuite implements Suite, Guarded {
 
     private static final String NAME = "Movement";
     private static final String TIMER = "Timer runs the game faster";
@@ -34,6 +36,8 @@ public final class MovementSuite implements Suite {
     private static final int JUMP = InputConstants.KEY_SPACE;
     private static final int SNEAK = InputConstants.KEY_LSHIFT;
     private static final int SPRINT = InputConstants.KEY_LCONTROL;
+    private static final int LEFT = InputConstants.KEY_A;
+    private static final int RIGHT = InputConstants.KEY_D;
     private static final int USE = InputConstants.MOUSE_BUTTON_RIGHT;
 
     private static final int RUN_TICKS = 30;
@@ -86,7 +90,8 @@ public final class MovementSuite implements Suite {
         return NAME;
     }
 
-    void standOn(BlockPos stageHome) {
+    @Override
+    public void standOn(BlockPos stageHome) {
         home = stageHome;
         paces = null;
     }
@@ -114,9 +119,14 @@ public final class MovementSuite implements Suite {
         plays.put("Spider climbs a wall", this::spider);
         plays.put("AirJump jumps again in the air", this::airJump);
         plays.put("Glide falls slower", this::glide);
+        plays.put("LevitationControl holds your height in a levitation and the keys take you up and down",
+            this::levitationControl);
         plays.put("FastFall falls faster", this::fastFall);
         plays.put("NoSlowdown keeps the pace whilst eating", this::noSlowdown);
         plays.put("Sneak keeps the server told that you sneak", this::sneak);
+        plays.put("SnapTap lets the key pressed last win over its opposite", this::snapTap);
+        plays.put("SnapTap lets the key pressed last win behind the inventory with InvWalk on",
+            this::snapTapBehindAScreen);
         plays.put("EdgeGuard stops at a drop", this::edgeGuard);
         plays.put("AutoJump keeps a sprint hopping", this::autoJump);
         plays.put("Parkour jumps a gap", this::parkour);
@@ -147,8 +157,9 @@ public final class MovementSuite implements Suite {
         return plays;
     }
 
-    // The plays an anti cheat has a say in. One speaks of a world of your own alone.
-    Map<String, Case.Body> servedPlays() {
+    // One play speaks of a world of your own alone.
+    @Override
+    public Map<String, Case.Body> servedPlays() {
         Map<String, Case.Body> plays = plays();
         plays.remove(STILL);
         return plays;
@@ -350,6 +361,50 @@ public final class MovementSuite implements Suite {
             swing, HOVER_TICKS, height));
         rig.expect(height >= 1, "Flight never lifted the player. That proves nothing");
         rig.expect(swing < STILL_WITHIN, "Flight dipped where nothing kicks for floating");
+    }
+
+    // The left key goes down first and the right key joins it. The game alone adds the two up to
+    // standing still. East is to the right of a player who faces north.
+    private void snapTap(Rig rig) {
+        expectLastKeyWins(rig, () -> bothWays(rig));
+    }
+
+    // InvWalk hands the keys to the game behind a screen and two opposite keys add up to
+    // standing still there as well.
+    private void snapTapBehindAScreen(Rig rig) {
+        rig.client().enable("InvWalk");
+        expectLastKeyWins(rig, () -> {
+            rig.act(mc -> mc.gui.setScreen(new InventoryScreen(mc.player)));
+            rig.ticks(2);
+            try {
+                return bothWays(rig);
+            } finally {
+                rig.act(mc -> mc.gui.setScreen(null));
+            }
+        });
+    }
+
+    private void expectLastKeyWins(Rig rig, DoubleSupplier eastward) {
+        double plain = eastward.getAsDouble();
+        goHome(rig);
+        rig.client().enable("SnapTap");
+        double snapped = eastward.getAsDouble();
+        rig.note("The player went " + told(snapped) + " blocks east with SnapTap and " + told(plain) + " without");
+        rig.expect(Math.abs(plain) < 1, "Two opposite keys moved the player " + told(plain)
+            + " blocks without SnapTap. That proves nothing");
+        rig.expect(snapped > 2, "The key pressed last did not win");
+    }
+
+    private static double bothWays(Rig rig) {
+        double from = rig.ask(mc -> mc.player.getX());
+        rig.controls().hold(LEFT);
+        rig.ticks(TAP_TICKS);
+        rig.controls().hold(RIGHT);
+        rig.ticks(RUN_TICKS);
+        rig.controls().release(LEFT);
+        rig.controls().release(RIGHT);
+        rig.ticks(TAP_TICKS);
+        return rig.ask(mc -> mc.player.getX()) - from;
     }
 
     private void sprint(Rig rig) {
@@ -627,6 +682,32 @@ public final class MovementSuite implements Suite {
         double dropped = drop(rig);
         rig.note("It dropped " + told(dropped) + " blocks in a second against " + told(plain.dropped()));
         rig.expect(dropped <= plain.dropped() * 0.6, "Glide fell no slower");
+    }
+
+    // A levitation of the second level lifts a player two blocks a second and nothing in the
+    // game lets them down again before it ends.
+    private void levitationControl(Rig rig) {
+        rig.world().command("effect give " + rig.world().player() + " levitation 60 1 true");
+        Moved lifted = Motion.hold(rig, RUN_TICKS);
+        rig.client().enable("LevitationControl");
+        Moved hover = Motion.hold(rig, RUN_TICKS);
+        Moved up = Motion.hold(rig, RUN_TICKS, JUMP);
+        rig.client().set("LevitationControl", "Hover", "off");
+        Moved free = Motion.hold(rig, RUN_TICKS);
+        rig.controls().hold(SNEAK);
+        int down = rig.until("the player to come down", DESCENT_LIMIT, mc -> mc.player.onGround());
+        rig.controls().release(SNEAK);
+        rig.ticks(TAP_TICKS * 5);
+        rig.note("The levitation lifted it " + told(lifted.rise()) + " blocks. With the module it drifted "
+            + told(hover.rise()) + " in a hover and rose " + told(up.rise()) + " with jump and " + told(free.rise())
+            + " with Hover off and stood on the ground " + down + " ticks after sneak went down");
+        rig.expect(lifted.rise() >= 1.5, "The levitation lifted nobody");
+        rig.expect(Math.abs(hover.rise()) < 0.2, "LevitationControl did not hold the height");
+        rig.expect(up.rise() >= 5, "LevitationControl did not rise with jump");
+        rig.expect(free.rise() >= 1.5, "The levitation lifted nobody with Hover off");
+        rig.expect(rig.world().health() == FULL_HEALTH, "The way down cost health");
+        rig.expect(lifted.setbacks() + hover.setbacks() + up.setbacks() + free.setbacks() == 0,
+            "The server put the player back");
     }
 
     private void fastFall(Rig rig) {

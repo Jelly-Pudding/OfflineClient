@@ -19,6 +19,11 @@ public final class WindowPlace {
     private WindowPlace() {
     }
 
+    // True whilst what a person types goes to this window.
+    public static boolean holdsKeyboard(long window) {
+        return (SDLVideo.SDL_GetWindowFlags(window) & SDLVideo.SDL_WINDOW_INPUT_FOCUS) != 0;
+    }
+
     public static void tuckAway(long window) {
         if (window == NO_WINDOW) {
             return;

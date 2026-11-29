@@ -23,10 +23,10 @@ import com.jellypudding.offlineclient.util.SearchRank;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-import java.util.Collection;
-import java.util.Locale;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.OptionalDouble;
 
 public final class SetCommand extends Command {

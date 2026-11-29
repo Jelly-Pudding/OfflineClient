@@ -13,9 +13,11 @@ import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.util.ChatPace;
 import com.jellypudding.offlineclient.util.ChatUtil;
+import com.jellypudding.offlineclient.util.Hands;
 import com.jellypudding.offlineclient.util.HeldKey;
 import com.jellypudding.offlineclient.util.InputHolds;
 import com.jellypudding.offlineclient.util.InputUtil;
+import com.jellypudding.offlineclient.util.InventoryUtil;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.RotationManager;
 import com.jellypudding.offlineclient.util.RotationPriority;
@@ -25,6 +27,7 @@ import com.jellypudding.offlineclient.util.WorldWatch;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
@@ -69,6 +72,8 @@ public final class AntiAfk extends Module {
         .under(sneak);
     private final BoolSetting strafe = new BoolSetting("Strafe",
         "Steps left and right on the spot.", false);
+    private final BoolSetting switchSlot = new BoolSetting("Switch slot",
+        "Moves on to the next slot of your hotbar.", false);
     private final EnumSetting<Turn> turn = new EnumSetting<>("Turn",
         "How your head moves.", Turn.SPIN)
         .describe(Turn.NONE, "Your head stays where it is.")
@@ -119,7 +124,7 @@ public final class AntiAfk extends Module {
     public AntiAfk() {
         super("AntiAFK", "Keeps you from being kicked for idling.", Category.MISC);
         addSettings(interval, useAi, aiRange, walkRange, waitTime, waitSpread, showWait, jump, swing,
-            sneak, sneakTime, strafe, turn, speed, pitch, sendMessages, messageDelay);
+            sneak, sneakTime, strafe, switchSlot, turn, speed, pitch, sendMessages, messageDelay);
         addSettings(lines.settings());
         searchTags("afk", "idle", "away", "wander");
     }
@@ -179,6 +184,10 @@ public final class AntiAfk extends Module {
         if (swing.isOn() && chance()) {
             // A swing on its own never leaves this screen. The punch is what the server counts as activity.
             SwingMode.BOTH.hit();
+        }
+        if (switchSlot.isOn() && chance() && !Hands.taken()) {
+            Inventory inventory = mc.player.getInventory();
+            inventory.setSelectedSlot((inventory.getSelectedSlot() + 1) % InventoryUtil.HOTBAR_SIZE);
         }
         tickWander();
         tickSneak();

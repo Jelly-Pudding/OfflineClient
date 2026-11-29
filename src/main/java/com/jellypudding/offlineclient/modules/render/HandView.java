@@ -13,6 +13,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+
 import java.util.Locale;
 
 // Every hook lives in FirstPersonHandsAndItemsRendererMixin and LivingEntityMixin.

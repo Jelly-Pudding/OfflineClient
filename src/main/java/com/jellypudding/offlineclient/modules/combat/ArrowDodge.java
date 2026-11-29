@@ -74,6 +74,10 @@ public final class ArrowDodge extends Module {
     private record Segment(Vec3 from, Vec3 to) {
     }
 
+    // A flight that ends in the player and the tick of it that does.
+    private record Impact(Projectile projectile, int tick, Vec3 from) {
+    }
+
     public enum Move { VELOCITY, PACKET }
 
     private final NumberSetting range = new NumberSetting("Range",
@@ -166,11 +170,24 @@ public final class ArrowDodge extends Module {
         }
 
         AABB body = mc.player.getBoundingBox().inflate(margin.getValue());
+        Impact soonest = soonestImpact(body);
+        if (soonest == null) {
+            if (raised && --holdFor > 0) {
+                holdUp();
+            } else {
+                lower();
+            }
+        } else if (!block(soonest.projectile(), soonest.tick(), soonest.from(), turnedBefore)) {
+            sidestep(body);
+        }
+    }
+
+    // Works out the flight of everything it watches and strikes back at what a hit can turn. The
+    // first of the rest to arrive comes back or null when nothing will hit.
+    private Impact soonestImpact(AABB body) {
         double watch = range.getValue();
         boolean punches = hitBack.isOn() && ItemUtil.landsPlainHit(mc.player.getMainHandItem());
-        Projectile soonest = null;
-        int soonestTick = Integer.MAX_VALUE;
-        Vec3 soonestFrom = null;
+        Impact soonest = null;
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Projectile projectile) || !watches(projectile)) {
                 continue;
@@ -188,36 +205,25 @@ public final class ArrowDodge extends Module {
                 continue;
             }
             threats.addAll(flight);
-            int impact = impactTick(flight, body);
-            if (impact >= 0 && impact < soonestTick) {
-                soonest = projectile;
-                soonestTick = impact;
-                soonestFrom = flight.get(impact).from();
+            int tick = impactTick(flight, body);
+            if (tick >= 0 && (soonest == null || tick < soonest.tick())) {
+                soonest = new Impact(projectile, tick, flight.get(tick).from());
             }
         }
-        if (soonest == null) {
-            if (raised && --holdFor > 0) {
-                holdUp();
-            } else {
-                lower();
-            }
-            return;
-        }
-        if (block(soonest, soonestTick, soonestFrom, turnedBefore)) {
-            return;
-        }
+        return soonest;
+    }
 
+    // Tries each direction a little further out until one is free of every flight.
+    private void sidestep(AABB body) {
         double push = speed.getValue();
         for (int attempt = 0; attempt < GROWTH_TRIES; attempt++) {
             for (Vec3 direction : DIRECTIONS) {
                 Vec3 offset = direction.scale(push);
-                AABB moved = body.move(offset);
-                if (meets(threats, moved) || !isClear(offset)) {
-                    continue;
+                if (!meets(threats, body.move(offset)) && isClear(offset)) {
+                    step(offset);
+                    dodging = true;
+                    return;
                 }
-                step(offset);
-                dodging = true;
-                return;
             }
             push += speed.getValue();
         }

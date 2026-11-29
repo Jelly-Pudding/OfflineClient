@@ -8,8 +8,11 @@ import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
+import com.jellypudding.offlineclient.util.AwayView;
+import com.jellypudding.offlineclient.util.InventoryUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 import java.util.Locale;
 
@@ -35,15 +38,24 @@ public final class CameraTweaks extends Module {
         .under(scrolling);
     private final BoolSetting noClip = new BoolSetting("No clip",
         "Lets the camera pass through walls instead of snapping back to your head.", true);
+    private final BoolSetting inContainers = new BoolSetting("Third person in containers",
+        "Shows you from behind whilst a chest or another container is open. You see what goes on around you.",
+        false);
+    private final BoolSetting inInventory = new BoolSetting("In your inventory too",
+        "Does the same whilst your own inventory is open.", false)
+        .under(inContainers);
 
     private double scrolled;
     private double lastSetting;
     private CameraType lastView;
+    // True whilst an open container holds the camera behind a player who looked out of their
+    // own eyes.
+    private boolean steppedBack;
 
     public CameraTweaks() {
         super("CameraTweaks", "Pulls the third person camera further out and through walls.", Category.RENDER);
-        addSettings(customDistance, distance, scrolling, scrollKey, sensitivity, noClip);
-        searchTags("camera distance", "camera no clip", "third person", "perspective");
+        addSettings(customDistance, distance, scrolling, scrollKey, sensitivity, noClip, inContainers, inInventory);
+        searchTags("camera distance", "camera no clip", "third person", "perspective", "auto f5");
     }
 
     @Override
@@ -60,6 +72,11 @@ public final class CameraTweaks extends Module {
         lastView = mc.options.getCameraType();
     }
 
+    @Override
+    protected void onDisable() {
+        stepForward();
+    }
+
     private void reset() {
         scrolled = distance.getValue();
         lastSetting = scrolled;
@@ -67,6 +84,7 @@ public final class CameraTweaks extends Module {
 
     @Subscribe
     private void onTick(TickEvent event) {
+        followContainers();
         CameraType view = mc.options.getCameraType();
         if (view != lastView || distance.getValue() != lastSetting) {
             lastView = view;
@@ -86,6 +104,25 @@ public final class CameraTweaks extends Module {
         double before = current();
         scrolled = Math.max(MIN_DISTANCE, before - event.getAmount() * NOTCH_SHARE * sensitivity.getValue() * before);
         event.cancel();
+    }
+
+    // A camera that is away from the player already shows them.
+    private void followContainers() {
+        boolean open = inContainers.isOn() && AwayView.active() == null && (InventoryUtil.containerOpen()
+            || inInventory.isOn() && mc.gui.screen() instanceof AbstractContainerScreen);
+        if (!open) {
+            stepForward();
+        } else if (mc.options.getCameraType().isFirstPerson()) {
+            steppedBack = true;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }
+    }
+
+    private void stepForward() {
+        if (steppedBack) {
+            steppedBack = false;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        }
     }
 
     private double current() {

@@ -8,7 +8,8 @@
   "environment": "client",
   "entrypoints": {
     "preLaunch": [
-      "com.jellypudding.offlineclient.rig.Watchdog"
+      "com.jellypudding.offlineclient.rig.Watchdog",
+      "com.jellypudding.offlineclient.rig.OnlineStart"
     ],
     "fabric-client-gametest": [
       "com.jellypudding.offlineclient.rig.RigMain"

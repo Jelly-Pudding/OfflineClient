@@ -15,6 +15,7 @@ import com.jellypudding.offlineclient.rig.core.LogFile;
 import com.jellypudding.offlineclient.rig.core.LogRules;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
+import com.jellypudding.offlineclient.rig.core.WindowPlace;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.duo.Duo;
 import com.jellypudding.offlineclient.rig.duo.PaperServer;
@@ -65,11 +66,15 @@ public final class BootSuite implements Suite {
         List<Case> cases = new ArrayList<>(List.of(
             Case.of("the game reaches the title screen", BootSuite::title),
             Case.of("the game makes no sound", BootSuite::silent),
+            Case.of("the window of the game leaves the keyboard alone", BootSuite::keyboard),
             Case.of("every mixin of the client applied", BootSuite::mixins),
             Case.of("the client registered its modules commands and HUD pieces", BootSuite::registered),
             Case.of("the log holds no fault of the client", BootSuite::cleanLog)));
         if (RigConfig.ownerData()) {
             cases.add(Case.of("the owner's settings load without an error", BootSuite::ownerSettings));
+        }
+        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            cases.add(Case.of("the client came out of the built jar", BootSuite::fromJar));
         }
         for (Case each : rig.wanted(NAME, cases)) {
             rig.run(NAME, each);
@@ -150,6 +155,11 @@ public final class BootSuite implements Suite {
             return heard;
         });
         rig.expect(loud.isEmpty(), "These sound sliders are not at nought " + loud);
+    }
+
+    private static void keyboard(Rig rig) {
+        boolean held = rig.ask(mc -> WindowPlace.holdsKeyboard(mc.getWindow().handle()));
+        rig.expect(!held, "The window of the game holds the keyboard");
     }
 
     // The mixin library keeps for every mixin the classes it went into. A mixin listed in the
@@ -263,6 +273,15 @@ public final class BootSuite implements Suite {
         }
         List<String> told = faults.stream().limit(MOST_TOLD).map(LogRules.Fault::brief).toList();
         throw new RigFailure(faults.size() + " faults in the log " + told);
+    }
+
+    // A jar run that played the classes after all would prove nothing about the jar.
+    private static void fromJar(Rig rig) {
+        List<Path> origin = FabricLoader.getInstance().getModContainer(CLIENT_MOD).orElseThrow().getOrigin()
+            .getPaths();
+        rig.note("The mod loader found the client in " + origin);
+        rig.expect(origin.size() == 1 && Files.isRegularFile(origin.getFirst()), "The client came out of " + origin
+            + " and not out of one file");
     }
 
     // The run began with a copy of the owner's own data folder. Loading it may log nothing bad.

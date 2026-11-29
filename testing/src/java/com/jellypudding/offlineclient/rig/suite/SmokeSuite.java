@@ -5,13 +5,10 @@ import com.jellypudding.offlineclient.command.Command;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Rig;
-import com.jellypudding.offlineclient.rig.core.RigClock;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
 import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.duo.Duo;
-import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -45,10 +42,6 @@ public final class SmokeSuite implements Suite {
     // Modules that do one piece of work and switch off. What they did to the blocks round the
     // player says it.
     private static final Set<String> WORK_SPEAKS = Set.of("SelfTrap", "Cocoon", "Burrow", "Kaboom");
-    // Five times the pace of the game. Nothing in this suite measures time.
-    private static final float HURRY = 5;
-    private static final int SMALL_WIDTH = 480;
-    private static final int SMALL_HEIGHT = 270;
 
     // Modules that talk to the outside. A blanket run leaves them off and says why.
     private static final Map<String, String> OUTSIDE_MODULES = outsideModules();
@@ -96,60 +89,30 @@ public final class SmokeSuite implements Suite {
         Duo[] server = new Duo[1];
         List<Case> served = servedCases(rig, modules, server);
         if (!creative.isEmpty() || !survival.isEmpty() || !typed.isEmpty()) {
-            inSinglePlayer(rig, creative, survival, typed);
+            Blanket.unwatched(rig, stage -> inSinglePlayer(rig, stage, creative, survival, typed));
         }
         if (!served.isEmpty()) {
-            onServer(rig, served, server);
+            Blanket.onServer(rig, NAME, served, server);
         }
     }
 
-    private static void inSinglePlayer(Rig rig, List<Case> creative, List<Case> survival, List<Case> typed) {
-        int[] size = rig.ask(mc -> new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()});
-        rig.openWorld(WorldCreationUiState.SelectedGameMode.CREATIVE);
-        // Nothing here is looked at. A small frame keeps the load on the machine low.
-        rig.frames().drawAt(SMALL_WIDTH, SMALL_HEIGHT);
-        rig.local().hurry(HURRY);
-        Stage stage = new Stage(rig);
-        try {
-            for (Case each : creative) {
-                stage.reset(false);
-                runOne(rig, stage, each, CREATIVE);
-            }
-            if (!survival.isEmpty()) {
-                rig.world().gameMode(SURVIVAL);
-                for (Case each : survival) {
-                    stage.reset(true);
-                    runOne(rig, stage, each, SURVIVAL);
-                }
-                rig.world().gameMode(CREATIVE);
-            }
-            for (Case each : typed) {
-                stage.reset(false);
-                runOne(rig, stage, each, CREATIVE);
-            }
-        } finally {
-            RigClock.set(RigClock.NORMAL);
-            rig.frames().drawAt(size[0], size[1]);
-            rig.closeWorld();
+    private static void inSinglePlayer(Rig rig, Stage stage, List<Case> creative, List<Case> survival,
+                                       List<Case> typed) {
+        for (Case each : creative) {
+            stage.reset(false);
+            Blanket.run(rig, NAME, stage, each, CREATIVE);
         }
-    }
-
-    private static void onServer(Rig rig, List<Case> served, Duo[] server) {
-        Duo duo = Duo.open(rig, PaperServer.Setup.plain());
-        server[0] = duo;
-        try {
-            Stage stage = new Stage(rig);
-            for (Case each : served) {
-                if (!stage.worldStands()) {
-                    duo.rejoin();
-                }
+        if (!survival.isEmpty()) {
+            rig.world().gameMode(SURVIVAL);
+            for (Case each : survival) {
                 stage.reset(true);
-                duo.partnerHome();
-                duo.server().resetTallies();
-                rig.run(NAME, each);
+                Blanket.run(rig, NAME, stage, each, SURVIVAL);
             }
-        } finally {
-            duo.close();
+            rig.world().gameMode(CREATIVE);
+        }
+        for (Case each : typed) {
+            stage.reset(false);
+            Blanket.run(rig, NAME, stage, each, CREATIVE);
         }
     }
 
@@ -191,16 +154,6 @@ public final class SmokeSuite implements Suite {
         }
         if (rig.setbacks() > setBack) {
             rig.note("The server set the player back " + (rig.setbacks() - setBack) + " times");
-        }
-    }
-
-    // A case that lost the world gets a new one before the next case runs.
-    private static void runOne(Rig rig, Stage stage, Case each, String mode) {
-        rig.run(NAME, each);
-        if (!stage.worldStands()) {
-            stage.reopen(WorldCreationUiState.SelectedGameMode.CREATIVE);
-            rig.local().hurry(HURRY);
-            rig.world().gameMode(mode);
         }
     }
 

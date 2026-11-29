@@ -62,13 +62,19 @@ public final class LogFile {
             if (length < offset) {
                 offset = 0;
             }
+            boolean fromStart = offset == 0;
             byte[] bytes = new byte[(int) (length - offset)];
             file.seek(offset);
             file.readFully(bytes);
             // Half a line may be on disk. It is read with the next call.
             int whole = lastLineEnd(bytes);
             offset += whole;
-            return parse(new String(bytes, 0, whole, StandardCharsets.UTF_8));
+            String text = new String(bytes, 0, whole, StandardCharsets.UTF_8);
+            // A log in another layout would pass for a log with nothing in it.
+            if (fromStart && whole > 0 && !HEAD.matcher(text.lines().findFirst().orElseThrow()).matches()) {
+                throw new RigFailure("The log at " + path + " is not in the layout the rig reads");
+            }
+            return parse(text);
         } catch (IOException e) {
             throw new RigFailure("The log could not be read at " + path, e);
         }

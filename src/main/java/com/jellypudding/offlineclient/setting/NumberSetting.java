@@ -6,6 +6,7 @@ import com.jellypudding.offlineclient.util.ChatUtil;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.regex.Pattern;
 
 // The slider covers the useful range but typed values can go past it up to any hard min and max.
 public final class NumberSetting extends Setting<Double> {
@@ -14,12 +15,15 @@ public final class NumberSetting extends Setting<Double> {
     // hair away from the round number it means.
     private static final double SAME = 1e-9;
     private static final int TYPED_PLACES = 4;
+    // A unit that is a whole word in the plural. Short ones such as ms and fps are no plurals.
+    private static final Pattern PLURAL = Pattern.compile("^( [a-z]{3,})s\\b");
 
     private final double sliderMin;
     private final double sliderMax;
     private final double step;
     private final int decimals;
     private final String suffix;
+    private final String suffixOfOne;
     private double hardMin;
     private double hardMax = Double.POSITIVE_INFINITY;
 
@@ -40,6 +44,7 @@ public final class NumberSetting extends Setting<Double> {
         this.sliderMax = sliderMax;
         this.step = step;
         this.suffix = suffix;
+        this.suffixOfOne = PLURAL.matcher(suffix).replaceFirst("$1");
         this.decimals = decimalsOf(step);
         this.hardMin = sliderMin;
     }
@@ -152,7 +157,8 @@ public final class NumberSetting extends Setting<Double> {
     }
 
     private String format(double number) {
-        return write(number) + suffix;
+        String written = write(number);
+        return written + (written.equals("1") ? suffixOfOne : suffix);
     }
 
     @Override

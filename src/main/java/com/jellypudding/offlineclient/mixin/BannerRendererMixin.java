@@ -2,7 +2,6 @@ package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.modules.render.NoRender;
 import com.jellypudding.offlineclient.util.Modules;
-
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.object.banner.BannerModel;
 import net.minecraft.client.renderer.Sheets;

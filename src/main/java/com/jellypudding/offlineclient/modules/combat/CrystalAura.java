@@ -871,32 +871,7 @@ public final class CrystalAura extends Module implements Targeting {
             status = "(no obsidian)";
             return;
         }
-        List<LivingEntity> against = support.is(Support.FAST) ? targets.subList(0, 1) : targets;
-        BlockPos best = null;
-        float bestDamage = 0;
-        Vec3 eye = mc.player.getEyePosition();
-        for (LivingEntity target : against) {
-            BlockPos feet = target.blockPosition();
-            BlockPos low = feet.offset(-SUPPORT_REACH, -SUPPORT_RISE, -SUPPORT_REACH);
-            BlockPos high = feet.offset(SUPPORT_REACH, SUPPORT_RISE, SUPPORT_REACH);
-            for (BlockPos pos : BlockPos.betweenClosed(low, high)) {
-                if (!BlockUtil.isReplaceable(pos) || !BlockUtil.state(pos.above()).isAir()) {
-                    continue;
-                }
-                if (BlockUtil.intersectsPlayer(pos) || entityBlocks(new AABB(pos))) {
-                    continue;
-                }
-                Vec3 crystalPos = Vec3.atBottomCenterOf(pos.above());
-                if (eye.distanceTo(crystalPos) > placeRange.getValue() || !blastAllowed(crystalPos)) {
-                    continue;
-                }
-                float damage = scoreOf(crystalPos, against);
-                if (damage > bestDamage) {
-                    bestDamage = damage;
-                    best = pos.immutable();
-                }
-            }
-        }
+        BlockPos best = supportSpot(support.is(Support.FAST) ? targets.subList(0, 1) : targets);
         if (best == null) {
             status = "(no safe spot)";
             return;
@@ -926,6 +901,36 @@ public final class CrystalAura extends Module implements Targeting {
                 placeBest();
             }
         }
+    }
+
+    // The free spot near a target whose crystal would do the most. Null when none is safe.
+    private BlockPos supportSpot(List<LivingEntity> against) {
+        BlockPos best = null;
+        float bestDamage = 0;
+        Vec3 eye = mc.player.getEyePosition();
+        for (LivingEntity target : against) {
+            BlockPos feet = target.blockPosition();
+            BlockPos low = feet.offset(-SUPPORT_REACH, -SUPPORT_RISE, -SUPPORT_REACH);
+            BlockPos high = feet.offset(SUPPORT_REACH, SUPPORT_RISE, SUPPORT_REACH);
+            for (BlockPos pos : BlockPos.betweenClosed(low, high)) {
+                if (!BlockUtil.isReplaceable(pos) || !BlockUtil.state(pos.above()).isAir()) {
+                    continue;
+                }
+                if (BlockUtil.intersectsPlayer(pos) || entityBlocks(new AABB(pos))) {
+                    continue;
+                }
+                Vec3 crystalPos = Vec3.atBottomCenterOf(pos.above());
+                if (eye.distanceTo(crystalPos) > placeRange.getValue() || !blastAllowed(crystalPos)) {
+                    continue;
+                }
+                float damage = scoreOf(crystalPos, against);
+                if (damage > bestDamage) {
+                    bestDamage = damage;
+                    best = pos.immutable();
+                }
+            }
+        }
+        return best;
     }
 
     private void preview(BlockPos base, float damage) {

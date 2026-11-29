@@ -2,6 +2,8 @@ package com.jellypudding.offlineclient.rig.suite;
 
 import com.jellypudding.offlineclient.gui.ClickGuiScreen;
 import com.jellypudding.offlineclient.gui.HudEditorScreen;
+import com.jellypudding.offlineclient.gui.ModuleRow;
+import com.jellypudding.offlineclient.gui.Panel;
 import com.jellypudding.offlineclient.gui.TabStrip;
 import com.jellypudding.offlineclient.hud.HudElement;
 import com.jellypudding.offlineclient.modules.misc.HudModule;
@@ -13,11 +15,13 @@ import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.util.Modules;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 // Every screen of the client is opened in a world with first run settings and drawn at each GUI
 // scale. A picture of each is kept and each is held to the rules a frame can be held to
@@ -32,6 +36,12 @@ public final class ScreensSuite implements Suite {
     private static final String HIDE_IN_DEBUG = "Hide in debug screen";
     private static final String IN_LIST = "In module list";
     private static final int SEAT_TICKS = 2;
+    private static final String PANELS = "panels";
+    // A module with many sliders. Some of its names are too long for a panel beside a unit.
+    private static final String MANY_SLIDERS = "KillAura";
+    private static final Pattern NUMBER = Pattern.compile("-?[0-9][0-9.]*");
+    private static final Pattern NUMBER_AND_WORD = Pattern.compile("-?[0-9][0-9.]* [a-z ]+");
+    private static final String CUT_MARK = ".";
     // Pieces a player might well have on together. Each has something to show in an empty world
     // or shows a sample of itself in the editor.
     private static final List<String> HANDFUL = List.of("Watermark", "Info bar", "Compass", "Armour",
@@ -58,6 +68,8 @@ public final class ScreensSuite implements Suite {
             cases.add(Case.of("the Module list leaves out what ships switched on" + at,
                 each -> moduleList(each, scale)));
             cases.add(Case.of("the click GUI" + at, each -> clickGui(each, scale, null)));
+            cases.add(Case.of("a row in a panel gives up the word after its number before its name is cut" + at,
+                each -> sliderRows(each, scale)));
             for (TabStrip.Tab tab : TabStrip.Tab.values()) {
                 // The HUD tab leaves the click GUI for the editor which has a case of its own.
                 if (tab != TabStrip.Tab.HUD) {
@@ -188,6 +200,65 @@ public final class ScreensSuite implements Suite {
         audit(rig, picture(rig, name));
     }
 
+    // A panel is narrow. A name that is cut short may only stand beside a bare number. A slider
+    // drops its unit for that and a list drops the word after its count.
+    private static void sliderRows(Rig rig, int scale) {
+        rig.frames().guiScale(scale);
+        rig.act(mc -> {
+            ClickGuiScreen gui = new ClickGuiScreen();
+            mc.gui.setScreen(gui);
+            for (Panel panel : panels(gui)) {
+                panel.setCollapsed(false);
+                for (ModuleRow row : panel.getRows()) {
+                    row.setExpanded(row.getModule().getName().equals(MANY_SLIDERS));
+                }
+            }
+        });
+        Frames.Frame frame = picture(rig, "slider rows scale " + scale);
+        List<Drawn> texts = frame.drawn().stream().filter(ScreensSuite::written).toList();
+        int bare = 0;
+        int withUnit = 0;
+        List<String> cut = new ArrayList<>();
+        for (Drawn value : texts) {
+            boolean unit = NUMBER_AND_WORD.matcher(value.text()).matches();
+            if (!unit && !NUMBER.matcher(value.text()).matches()) {
+                continue;
+            }
+            Drawn name = null;
+            for (Drawn other : texts) {
+                boolean left = other.box().top() == value.box().top() && other.box().left() < value.box().left();
+                if (left && (name == null || other.box().left() > name.box().left())) {
+                    name = other;
+                }
+            }
+            if (name == null) {
+                continue;
+            }
+            if (unit) {
+                withUnit++;
+            } else {
+                bare++;
+            }
+            if (unit && name.text().endsWith(CUT_MARK)) {
+                cut.add(name.text() + " beside " + value.text());
+            }
+        }
+        rig.note(withUnit + " rows show a word after their number and " + bare + " show a bare number");
+        rig.expect(withUnit + bare > 0, "No row of " + MANY_SLIDERS + " with a number was drawn");
+        rig.expect(cut.isEmpty(), "A name was cut whilst the word after its number stayed as in " + cut);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Panel> panels(ClickGuiScreen gui) {
+        try {
+            Field panels = ClickGuiScreen.class.getDeclaredField(PANELS);
+            panels.setAccessible(true);
+            return (List<Panel>) panels.get(gui);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("The click GUI has no " + PANELS + " any more", e);
+        }
+    }
+
     private static void hudEditor(Rig rig, int scale) {
         rig.frames().guiScale(scale);
         rig.act(mc -> mc.gui.setScreen(HudEditorScreen.open()));
@@ -211,7 +282,7 @@ public final class ScreensSuite implements Suite {
 
     // Chat lines of an earlier step would lie under the overlay and fade as they please.
     private static Frames.Frame picture(Rig rig, String name) {
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+        rig.client().clearChat();
         rig.ticks(SETTLE_TICKS);
         rig.controls().parkPointer();
         rig.ticks(1);

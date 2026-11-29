@@ -2,7 +2,6 @@ package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.modules.render.HandView;
 import com.jellypudding.offlineclient.util.Modules;
-
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.player.FirstPersonHandsAndItems;

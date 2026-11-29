@@ -258,66 +258,72 @@ public final class AutoWither extends Module {
             timer--;
             return;
         }
-        if (Hands.taken()) {
-            return;
-        }
-        if (clearCorner()) {
+        if (Hands.taken() || clearCorner()) {
             return;
         }
         while (next < parts.size()) {
-            Part part = parts.get(next);
-            if (built(part)) {
-                next++;
-                continue;
-            }
-            // The last part spawns the wither. Every click before it is answered first and a
-            // part the server turned down goes back up.
-            if (next == parts.size() - 1) {
-                if (mc.player.tickCount - lastClick < ServerInfo.answerTicks()) {
-                    return;
-                }
-                int missing = firstMissing();
-                if (missing < next) {
-                    if (++rebuilds > MAX_REBUILDS) {
-                        stop("The server keeps turning the wither down.");
-                        return;
-                    }
-                    next = missing;
-                    continue;
-                }
-            }
-            if (!BlockUtil.blockFits(part.pos())) {
-                stop(IN_THE_WAY);
-                return;
-            }
-            if (!BlockUtil.serverReaches(part.pos())) {
-                stop(OUT_OF_REACH);
-                return;
-            }
-            if (part.kind().carried() == 0) {
-                stop("You ran out of " + part.kind().noun + ".");
-                return;
-            }
-            // Paper drops use packets past its limit. The rest go down on a later tick.
-            if (UseBudget.remaining() == 0) {
-                return;
-            }
-            if (!place(part)) {
-                if (++failures > PATIENCE) {
-                    stop("The wither could not be built.");
-                }
-                return;
-            }
-            failures = 0;
-            lastClick = mc.player.tickCount;
-            next++;
-            if (delay.getInt() > 0) {
-                timer = delay.getInt();
+            if (!buildNext()) {
                 return;
             }
         }
         failedWithers = 0;
         finish();
+    }
+
+    // Sees to the next part. False once this tick has done all it can.
+    private boolean buildNext() {
+        Part part = parts.get(next);
+        if (built(part)) {
+            next++;
+            return true;
+        }
+        // The last part spawns the wither. Every click before it is answered first and a
+        // part the server turned down goes back up.
+        if (next == parts.size() - 1) {
+            if (mc.player.tickCount - lastClick < ServerInfo.answerTicks()) {
+                return false;
+            }
+            int missing = firstMissing();
+            if (missing < next) {
+                if (++rebuilds > MAX_REBUILDS) {
+                    stop("The server keeps turning the wither down.");
+                    return false;
+                }
+                next = missing;
+                return true;
+            }
+        }
+        String fault = faultWith(part);
+        if (fault != null) {
+            stop(fault);
+            return false;
+        }
+        // Paper drops use packets past its limit. The rest go down on a later tick.
+        if (UseBudget.remaining() == 0) {
+            return false;
+        }
+        if (!place(part)) {
+            if (++failures > PATIENCE) {
+                stop("The wither could not be built.");
+            }
+            return false;
+        }
+        failures = 0;
+        lastClick = mc.player.tickCount;
+        next++;
+        timer = delay.getInt();
+        return timer == 0;
+    }
+
+    // Null when nothing keeps the part from going down.
+    private static String faultWith(Part part) {
+        if (!BlockUtil.blockFits(part.pos())) {
+            return IN_THE_WAY;
+        }
+        if (!BlockUtil.serverReaches(part.pos())) {
+            return OUT_OF_REACH;
+        }
+        return part.kind().carried() == 0 ? "You ran out of " + part.kind().noun + "." : null;
     }
 
     // A press mid build is swallowed too. It would place whatever the build left in hand.

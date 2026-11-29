@@ -7,6 +7,7 @@ The rig starts the real game with the client in it and plays it the way a player
 | `rig.gradle` | The gradle tasks. `build.gradle` applies it. |
 | `src/java` | The rig and its suites. |
 | `probe` | A small server plugin that tells the rig what the server saw. |
+| `log4j.xml` | The log layout a jar run hands the game. |
 | `local.properties` | Settings of your own machine. Git ignores it. |
 | `plugins` | Server plugins that belong to the rig alone such as an anti cheat to test against. Git ignores it. |
 
@@ -18,9 +19,13 @@ The rig starts the real game with the client in it and plays it the way a player
 ./gradlew rig -Prig.filter="clicktp,farm"   every case whose name holds one of the words
 ./gradlew rig -Prig.name=mine               name the result folder
 ./gradlew rig -Prig.control=true            a control run
+./gradlew rig -Prig.online=true             an online run
+./gradlew rig -Prig.jar=true                a jar run
 ```
 
-A full run takes about three hours and forty minutes. Most suites take a few minutes and Together an hour. The game runs in `build/run/clientGameTest` and that folder is emptied before every run. Your own `.minecraft` is never touched. The window stays small and never takes the keyboard or the mouse. Sound is off and no name outside this machine resolves.
+A full run takes about four hours. Most suites take a few minutes and Together an hour. The game runs in `build/run/clientGameTest` and that folder is emptied before every run. Your own `.minecraft` is never touched. The window stays small and never takes the keyboard or the mouse. Sound is off and no name outside this machine resolves.
+
+A case that fails after the game lost its server says why the game lost it. A VPN that starts whilst a run goes can reset the line to the test server even though that line never leaves this machine.
 
 Results land in a folder under `build/rig`. It is named after the moment the run began such as `2026-11-14_15-03-06` unless you name it with `-Prig.name`. The file `build/rig/latest.txt` holds the path of the last one.
 
@@ -42,6 +47,12 @@ Some cases prove what a module leaves alone such as a bed where beds are safe. A
 
 A control run takes a little over an hour.
 
+## A jar run
+
+Every other run plays the classes gradle has just compiled. A player gets the jar. A jar run builds it and starts the game the way a launcher does. The game's own jar is untouched and the mod loader finds the built jar as a mod file with its libraries inside it. The rig goes in as a second mod file and plays the same suites. `-Prig.filter` picks among them as in any run. The game is started with the Java options its own version file has a launcher pass.
+
+It finds what only the jar can get wrong such as a file that never went into it. Play it before a release. The Boot suite alone takes about a minute.
+
 ## A real server and a second player
 
 Some things only show on a real server or to another player. For those the rig runs a Paper server and a second game on this machine. Tell it where a server is in `testing/local.properties`.
@@ -59,11 +70,23 @@ Without the file the cases that need a server are left out and say why.
 
 The single player server never checks the moves of its own host. A trick done with packets that passes there proves nothing until it has passed on the Paper server.
 
+## An online run
+
+A server in online mode checks who joins and wants chat signed. No real account may be used for a test. The rig plays the account services itself on `127.0.0.1` and both games and the server ask there. It lets in whoever asks and hands out chat keys it signs itself. The server checks those keys the way a real server checks real ones. It also takes the usage reports the game sends and keeps their names. Nothing leaves this machine.
+
+An online run plays the Online suite alone and takes about four minutes. Its servers run in online mode. One refuses unsigned chat. One takes it. One only says it refuses it the way a plugin does that wants the game's warning gone. That last server needs such a plugin among the plugins of your server or in `testing/plugins`. Name it in `testing/local.properties`.
+
+```
+claims=NameOfThePlugin
+```
+
+Without the name its cases are left out and say why.
+
 ## The suites
 
 | Suite | What it proves |
 | --- | --- |
-| Boot | The game reaches the title screen. Every mixin applied. The log holds no fault of the client. The game has heard what a server changed before a case looks at it. |
+| Boot | The game reaches the title screen. It makes no sound and its window leaves the keyboard alone. Every mixin applied. The log holds no fault of the client. The game has heard what a server changed before a case looks at it. A jar run also proves that the client came out of the jar. |
 | Smoke | Every module switches on and off in creative and in survival and again on the server beside a second player. Every command runs. Nothing throws or logs a fault and the server kicks nobody. A module that will not switch on says why and none fills the chat. |
 | Settings | Every module goes on and every setting is put through its values. A switch is flipped and a choice takes each option and a number goes to both ends of its slider. The switches and choices go round again on the server. Then every setting is changed and saved and loaded and must come back as saved. |
 | Screens | The HUD and the click GUI and each tab and the HUD editor are drawn at GUI scales 2 and 4. No text leaves its box or lies over another. |
@@ -81,7 +104,8 @@ The single player server never checks the moves of its own host. A trick done wi
 | Render | A still scene is pictured before a module goes on and whilst it is on and after it went off. The module must change the picture and leave nothing behind. A module that only draws once something happens has a case of its own. |
 | Goto | The goto command walks built courses and the game's own land with and without Speed and Step. Every walk arrives and none is slower than the plain walk. |
 | Server | What the server learns about the game with ServerSpoof on and off. A game with no mod loader in it joins as well and the server must hold the same about both. What a second player sees of you and what happens when it is hit or followed or talked to. The modules that need an enemy play against the second player. |
-| Guard | The Movement cases again under each anti cheat. It writes down what was stopped. A plain walk must not be set back and the game must end up where the server has it. |
+| Guard | The Movement and Combat cases again under each anti cheat. It writes down what was stopped. A plain walk must not be set back and the game must end up where the server has it. |
+| Online | What only a server in online mode can show. Privacy keeps chat unsigned where the server takes it and a second player still reads it. Where the server refuses an unsigned line Privacy signs from then on and sends that line again once the server has the chat session. It does the same in the middle of the signed chat of the second player. A server that only says it refuses unsigned chat is not believed. BetterChat marks a signed line of the second player and leaves an unsigned one alone. A usage report of a join reaches the account services with Privacy off and never with it on. Only an online run plays it. |
 | Typed | What a player types and never meant to. Every command gets words it has never heard of and numbers far past what a number holds and the tab key is asked what comes next. Every setting is typed the same nonsense. Every module then runs with its numbers at ten times the top of the slider and at the least they take. Nothing may throw or leave the world or hold the game up. |
 
 ## Writing a case
@@ -105,6 +129,7 @@ private void speed(Rig rig) {
 - `rig.until` waits for something and fails with what it waited for. `rig.expect` fails with what was seen. `rig.note` adds a measured value to the result.
 - The blanket suites hurry the game to several times its pace. A module that keeps time by the clock is then out of step with the ticks. A case that proves such a module plays at the plain pace.
 - `rig.frames().capture(name)` takes a picture and returns every text and box drawn in it.
+- A suite resets its stage before every case. The ground and the player and every setting go back to how they began and the chat on the screen is emptied.
 - A case of the Server suite also gets a `Duo`. `duo.server()` asks the probe what the server saw and `duo.partner()` gives the second player orders.
 
 Prove a new case both ways. Take the fix out and the case must fail. Put it back and it must pass.
@@ -115,7 +140,7 @@ A fault that is found and not yet fixed is marked on its case with `known` and a
 
 ## What the rig cannot see
 
-- Signed chat. The test server runs offline and no account signs anything.
+- A real account or the real account services. An online run plays them on this machine with keys of its own.
 - The turn of a real mouse. The rig sets the view and holds keys and never touches a device.
 - Anything beyond this machine such as a web service. A proxy and a web hook are played against a listener on `127.0.0.1`.
 - Sound. The rig runs with the volume at nought.

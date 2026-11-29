@@ -102,11 +102,13 @@ public final class Stage {
             return;
         }
         revive(rig);
-        // Smoke and sparks of the case before would drift through the pictures of this one.
+        // Smoke and sparks of the case before would drift through the pictures of this one and
+        // its lines of chat would fade in them.
         rig.act(mc -> {
             mc.gui.setScreen(null);
             mc.particleEngine.clearParticles();
         });
+        rig.client().clearChat();
         rig.client().restoreDefaults();
         World world = rig.world();
         holdLand(world);

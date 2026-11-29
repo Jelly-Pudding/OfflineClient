@@ -16,7 +16,6 @@ import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Controls;
 import com.jellypudding.offlineclient.rig.core.Rig;
-import com.jellypudding.offlineclient.rig.core.RigClock;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
 import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
@@ -24,7 +23,6 @@ import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.Setting;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -44,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -64,9 +63,6 @@ import java.util.regex.Pattern;
 public final class TypedSuite implements Suite {
 
     private static final String NAME = "Typed";
-    private static final String SURVIVAL = "survival";
-    private static final WorldCreationUiState.SelectedGameMode CREATIVE =
-        WorldCreationUiState.SelectedGameMode.CREATIVE;
     private static final String WORD = "zzqx";
     private static final String PAST_ANY_NUMBER = "99999999999999999999";
     private static final String MANY_WORDS = "zzqx zzqx zzqx zzqx zzqx zzqx";
@@ -108,7 +104,10 @@ public final class TypedSuite implements Suite {
         "it leaves the world once your health is under its line and ten times the line is over any health");
     // Every hit is two packets and it sends as many as it is told to.
     private static final String FLOODS = "Kaboom";
-    private static final float HURRY = 5;
+    private static final Pattern PLURAL_OF_ONE = Pattern.compile("1 [a-z]{4,}s( .*)?");
+    private static final List<String> WHOLE_WORD_UNITS = List.of("block", "tick", "chunk", "degree");
+    // A short unit is no plural and keeps its last letter.
+    private static final List<String> SHORT_UNITS = List.of(" ms", "s");
     private static final int TIMES = 10;
     private static final int ON_TICKS = 10;
     // Ten ticks are a tenth of a second at the pace the suite runs at.
@@ -141,6 +140,7 @@ public final class TypedSuite implements Suite {
         saves().forEach((name, spoils) -> cases.add(Case.of(name, each -> spoiltSave(each, spoils))));
         cases.add(Case.of("A save still lands whilst another program holds the old file for a moment",
             TypedSuite::heldSave));
+        cases.add(Case.of("A number of one is written with one of its unit", each -> unitOfOne(each, modules)));
         Stage[] standsOn = new Stage[1];
         for (Module module : modules) {
             boolean numbered = module.allSettings().stream().anyMatch(setting -> setting instanceof NumberSetting);
@@ -166,25 +166,10 @@ public final class TypedSuite implements Suite {
         if (wanted.isEmpty()) {
             return;
         }
-        rig.openWorld(CREATIVE);
-        rig.local().hurry(HURRY);
-        Stage stage = new Stage(rig);
-        standsOn[0] = stage;
-        try {
-            rig.world().gameMode(SURVIVAL);
-            for (Case each : wanted) {
-                stage.reset(true);
-                rig.run(NAME, each);
-                if (!stage.worldStands()) {
-                    stage.reopen(CREATIVE);
-                    rig.local().hurry(HURRY);
-                    rig.world().gameMode(SURVIVAL);
-                }
-            }
-        } finally {
-            RigClock.set(RigClock.NORMAL);
-            rig.closeWorld();
-        }
+        Blanket.inSinglePlayer(rig, stage -> {
+            standsOn[0] = stage;
+            Blanket.play(rig, NAME, stage, wanted);
+        });
     }
 
     private static void nonsense(Rig rig, Command command) {
@@ -372,6 +357,42 @@ public final class TypedSuite implements Suite {
             + unsound.subList(0, Math.min(MOST_TOLD, unsound.size())));
     }
 
+    // Every number setting is put to one and to two where it takes them. One block and two blocks.
+    private static void unitOfOne(Rig rig, List<Module> modules) {
+        Set<String> ones = new TreeSet<>();
+        Set<String> twos = new TreeSet<>();
+        rig.act(mc -> {
+            for (Module module : modules) {
+                for (Setting<?> setting : module.allSettings()) {
+                    if (setting instanceof NumberSetting number) {
+                        double was = number.getValue();
+                        written(number, 1, ones);
+                        written(number, 2, twos);
+                        number.setValue(was);
+                    }
+                }
+            }
+        });
+        rig.note("One is written as " + String.join(" / ", ones));
+        rig.note("Two is written as " + String.join(" / ", twos));
+        List<String> plural = ones.stream().filter(one -> PLURAL_OF_ONE.matcher(one).matches()).toList();
+        rig.expect(plural.isEmpty(), "One was written with a plural as " + plural);
+        for (String unit : WHOLE_WORD_UNITS) {
+            rig.expect(ones.contains("1 " + unit), "No setting wrote 1 " + unit);
+            rig.expect(twos.contains("2 " + unit + "s"), "No setting wrote 2 " + unit + "s");
+        }
+        for (String unit : SHORT_UNITS) {
+            rig.expect(ones.contains("1" + unit), "No setting wrote 1" + unit);
+        }
+    }
+
+    private static void written(NumberSetting number, double value, Set<String> into) {
+        number.setValue(value);
+        if (number.getValue() == value) {
+            into.add(number.getValueString());
+        }
+    }
+
     // Windows lets nothing take the place of a file another program has open and a virus scanner
     // opens every file that was just written. The old file is held the same way here for a
     // moment and the save has to wait it out.
@@ -450,9 +471,8 @@ public final class TypedSuite implements Suite {
         rig.client().set("ClickGUI", "Style", style);
         Random random = new Random(BLIND_SEED);
         Deque<String> lately = new ArrayDeque<>();
-        Controls hand = rig.controls();
         List<Module> modules = rig.client().modules();
-        int[] touched = new int[1];
+        int touched = 0;
         try {
             for (int step = 0; step < BLIND_STEPS; step++) {
                 if (rig.ask(mc -> mc.player == null)) {
@@ -464,51 +484,7 @@ public final class TypedSuite implements Suite {
                     rig.act(mc -> mc.gui.setScreen(null));
                     rig.client().command(opens);
                 }
-                int[] view = rig.ask(mc -> new int[] {mc.getWindow().getGuiScaledWidth(),
-                    mc.getWindow().getGuiScaledHeight()});
-                double x = random.nextDouble() * view[0];
-                double y = random.nextDouble() * view[1];
-                String did;
-                switch (random.nextInt(8)) {
-                    case 0, 1, 2 -> {
-                        hand.pointer(x, y);
-                        hand.click(InputConstants.MOUSE_BUTTON_LEFT);
-                        did = String.format(Locale.ROOT, "left click at %.0f %.0f", x, y);
-                    }
-                    case 3 -> {
-                        hand.pointer(x, y);
-                        hand.click(InputConstants.MOUSE_BUTTON_RIGHT);
-                        did = String.format(Locale.ROOT, "right click at %.0f %.0f", x, y);
-                    }
-                    case 4 -> {
-                        hand.pointer(x, y);
-                        double turn = random.nextInt(7) - 3;
-                        hand.scroll(turn);
-                        did = String.format(Locale.ROOT, "scroll by %.0f at %.0f %.0f", turn, x, y);
-                    }
-                    case 5 -> {
-                        double toX = random.nextDouble() * view[0];
-                        double toY = random.nextDouble() * view[1];
-                        hand.pointer(x, y);
-                        hand.holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
-                        rig.ticks(1);
-                        hand.pointer(toX, toY);
-                        rig.ticks(1);
-                        hand.releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
-                        did = String.format(Locale.ROOT, "drag from %.0f %.0f to %.0f %.0f", x, y, toX, toY);
-                    }
-                    case 6 -> {
-                        int key = BLIND_KEYS.get(random.nextInt(BLIND_KEYS.size()));
-                        hand.press(key);
-                        did = "key " + key;
-                    }
-                    default -> {
-                        String text = BLIND_WORDS.get(random.nextInt(BLIND_WORDS.size()));
-                        hand.type(text);
-                        did = "typed " + text;
-                    }
-                }
-                lately.addLast(did);
+                lately.addLast(blindMove(rig, random));
                 if (lately.size() > BLIND_TOLD) {
                     lately.removeFirst();
                 }
@@ -516,22 +492,76 @@ public final class TypedSuite implements Suite {
             }
         } finally {
             if (rig.ask(mc -> mc.player != null)) {
-                rig.act(mc -> {
-                    mc.gui.setScreen(null);
-                    touched[0] = touched(modules);
-                });
-                rig.client().restoreDefaults();
-                rig.act(mc -> {
-                    OfflineClient.INSTANCE.getConfigManager().resetGuiLayout();
-                    OfflineClient.INSTANCE.getCommandManager().setPrefix(CommandManager.DEFAULT_PREFIX);
-                });
-                PUT_RIGHT.forEach(line -> rig.client().command(line));
+                touched = putRight(rig, modules);
             }
         }
         Stage.expectAlive(rig);
-        rig.note("The hand left " + touched[0] + " switches and settings changed. The last things it did were "
+        rig.note("The hand left " + touched + " switches and settings changed. The last things it did were "
             + lately);
-        rig.expect(touched[0] > 0, "The hand changed nothing at all. That proves nothing");
+        rig.expect(touched > 0, "The hand changed nothing at all. That proves nothing");
+    }
+
+    // One click or drag or key or word somewhere on the screen. It tells what it did.
+    private static String blindMove(Rig rig, Random random) {
+        Controls hand = rig.controls();
+        int[] view = rig.ask(mc -> new int[] {mc.getWindow().getGuiScaledWidth(),
+            mc.getWindow().getGuiScaledHeight()});
+        double x = random.nextDouble() * view[0];
+        double y = random.nextDouble() * view[1];
+        switch (random.nextInt(8)) {
+            case 0, 1, 2 -> {
+                hand.pointer(x, y);
+                hand.click(InputConstants.MOUSE_BUTTON_LEFT);
+                return String.format(Locale.ROOT, "left click at %.0f %.0f", x, y);
+            }
+            case 3 -> {
+                hand.pointer(x, y);
+                hand.click(InputConstants.MOUSE_BUTTON_RIGHT);
+                return String.format(Locale.ROOT, "right click at %.0f %.0f", x, y);
+            }
+            case 4 -> {
+                hand.pointer(x, y);
+                double turn = random.nextInt(7) - 3;
+                hand.scroll(turn);
+                return String.format(Locale.ROOT, "scroll by %.0f at %.0f %.0f", turn, x, y);
+            }
+            case 5 -> {
+                double toX = random.nextDouble() * view[0];
+                double toY = random.nextDouble() * view[1];
+                hand.pointer(x, y);
+                hand.holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+                rig.ticks(1);
+                hand.pointer(toX, toY);
+                rig.ticks(1);
+                hand.releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+                return String.format(Locale.ROOT, "drag from %.0f %.0f to %.0f %.0f", x, y, toX, toY);
+            }
+            case 6 -> {
+                int key = BLIND_KEYS.get(random.nextInt(BLIND_KEYS.size()));
+                hand.press(key);
+                return "key " + key;
+            }
+            default -> {
+                String words = BLIND_WORDS.get(random.nextInt(BLIND_WORDS.size()));
+                hand.type(words);
+                return "typed " + words;
+            }
+        }
+    }
+
+    // Counts what the hand left changed and puts all of it back.
+    private static int putRight(Rig rig, List<Module> modules) {
+        int changed = rig.ask(mc -> {
+            mc.gui.setScreen(null);
+            return touched(modules);
+        });
+        rig.client().restoreDefaults();
+        rig.act(mc -> {
+            OfflineClient.INSTANCE.getConfigManager().resetGuiLayout();
+            OfflineClient.INSTANCE.getCommandManager().setPrefix(CommandManager.DEFAULT_PREFIX);
+        });
+        PUT_RIGHT.forEach(line -> rig.client().command(line));
+        return changed;
     }
 
     private static int touched(List<Module> modules) {

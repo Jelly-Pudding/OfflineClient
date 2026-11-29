@@ -2,10 +2,11 @@ package com.jellypudding.offlineclient.rig.duo;
 
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
+import net.fabricmc.loader.api.FabricLoader;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -21,11 +22,11 @@ public final class PlainGame implements AutoCloseable {
 
     private static final String FOLDER = "clientGameTestPlain";
     private static final String MAIN = PlainGameMain.class.getName();
+    private static final String RIG_MOD = "offlineclient_rig";
     private static final List<String> SHARED_FILES = List.of("options.txt", "rig-hosts.txt");
     // Options of the mod loader and of the rig mean nothing to a plain game.
     private static final List<String> DROPPED_OPTIONS = List.of("-Drig.", "-Dfabric.", "-javaagent");
-    private static final String LAUNCH_SETTINGS = "-Dfabric.dli.config=";
-    private static final String GAME_WORDS = "clientArgs";
+    private static final List<String> ASSET_OPTIONS = List.of("--assetIndex", "--assetsDir");
     private static final int JOIN_TICKS = 3000;
     private static final int ASK_EVERY = 10;
     private static final int SETTLE_TICKS = 40;
@@ -78,11 +79,11 @@ public final class PlainGame implements AutoCloseable {
         words.add("-D" + PlainGameMain.PARENT_PROPERTY + "=" + ProcessHandle.current().pid());
         words.add("-D" + PlainGameMain.LIMIT_PROPERTY + "=" + LIMIT_SECONDS);
         words.add("-cp");
-        words.add(System.getProperty("java.class.path"));
+        words.add(classPath());
         words.add(MAIN);
         words.addAll(List.of("--version", "rig", "--accessToken", "0", "--username", NAME, "--width", "480",
             "--height", "270", "--gameDir", folder.toString(), "--quickPlayMultiplayer", PaperServer.address()));
-        words.addAll(gameWords());
+        words.addAll(assetWords());
         Path file = folder.resolve("launch.args");
         Files.write(file, words.stream().map(PlainGame::quoted).toList());
         Process process = new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(), "@" + file)
@@ -94,28 +95,27 @@ public final class PlainGame implements AutoCloseable {
         return process;
     }
 
-    private static List<String> gameWords() throws IOException {
-        List<String> words = new ArrayList<>();
-        boolean reading = false;
-        for (String line : Files.readAllLines(launchSettings(), StandardCharsets.UTF_8)) {
-            if (!line.startsWith("\t")) {
-                reading = line.trim().equals(GAME_WORDS);
-            } else if (reading) {
-                words.add(line.trim());
-            }
+    // A mod loader that found the rig as a mod file keeps it off the class path.
+    private static String classPath() {
+        List<String> entries = new ArrayList<>(List.of(System.getProperty("java.class.path")));
+        for (Path own : FabricLoader.getInstance().getModContainer(RIG_MOD).orElseThrow().getOrigin().getPaths()) {
+            entries.add(own.toString());
         }
-        return words;
+        return String.join(File.pathSeparator, entries);
     }
 
-    // The mod loader takes the name of its settings file out of the system properties as it
-    // starts. The words this game was started with still hold it.
-    private static Path launchSettings() {
-        for (String option : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (option.startsWith(LAUNCH_SETTINGS)) {
-                return Path.of(option.substring(LAUNCH_SETTINGS.length()));
+    private static List<String> assetWords() {
+        String[] started = FabricLoader.getInstance().getLaunchArguments(false);
+        List<String> words = new ArrayList<>();
+        for (int i = 0; i + 1 < started.length; i++) {
+            if (ASSET_OPTIONS.contains(started[i])) {
+                words.addAll(List.of(started[i], started[i + 1]));
             }
         }
-        throw new RigFailure("This game was started without launch settings to take the assets from");
+        if (words.isEmpty()) {
+            throw new RigFailure("This game was started without a word on where its assets are");
+        }
+        return words;
     }
 
     private static String quoted(String word) {

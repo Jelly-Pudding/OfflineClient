@@ -36,6 +36,9 @@ public final class Partner {
 
     private static final String FOLDER = "clientGameTestPartner";
     private static final String NAME_OPTION = "--username";
+    private static final String FOLDER_OPTION = "--gameDir";
+    private static final String TOKEN_OPTION = "--accessToken";
+    private static final String PROPERTY = "-D";
     private static final String RIG_OPTIONS = "-Drig.";
     private static final String LIMIT_PROPERTY = "rig.limit";
     private static final List<String> SHARED_FILES = List.of("options.txt", "rig-hosts.txt");
@@ -106,7 +109,9 @@ public final class Partner {
     }
 
     // The words this game was started with and the second player's name and folder in place of
-    // its own. They go through a file. The class path alone is longer than a command may be.
+    // its own. They go through a file. The class path alone is longer than a command may be. The
+    // second game asks the same stand in for the account services where one runs. A token of
+    // its own tells that stand in which of the two games is asking.
     private static Process launch(Rig rig, int port) throws IOException {
         Path home = Path.of("").toAbsolutePath();
         Path folder = home.resolveSibling(FOLDER);
@@ -123,13 +128,21 @@ public final class Partner {
         words.add(RigConfig.partnerRole());
         words.add(RigConfig.linkAt(port));
         words.add(RigConfig.outAt(rig.results().out().resolve("partner")));
-        words.add("-D" + LIMIT_PROPERTY + "=" + System.getProperty(LIMIT_PROPERTY, "1500"));
+        words.add(PROPERTY + LIMIT_PROPERTY + "=" + System.getProperty(LIMIT_PROPERTY, "1500"));
+        LocalServices services = LocalServices.running();
+        if (services != null) {
+            words.add(PROPERTY + LocalServices.ADDRESS_PROPERTY + "=" + services.address());
+        }
         words.add("-cp");
         words.add(System.getProperty("java.class.path"));
-        String[] command = System.getProperty("sun.java.command").split(" ");
-        for (int i = 0; i < command.length; i++) {
-            words.add(i > 0 && command[i - 1].equals(NAME_OPTION) ? NAME : command[i]);
+        Map<String, String> own = Map.of(NAME_OPTION, NAME, FOLDER_OPTION, folder.toString());
+        String before = "";
+        for (String word : System.getProperty("sun.java.command").split(" ")) {
+            words.add(own.getOrDefault(before, word));
+            before = word;
         }
+        words.add(TOKEN_OPTION);
+        words.add(NAME);
         Path file = folder.resolve("launch.args");
         Files.write(file, words.stream().map(Partner::quoted).toList());
         return new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(), "@" + file)

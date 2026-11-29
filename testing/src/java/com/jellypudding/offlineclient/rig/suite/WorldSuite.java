@@ -1,17 +1,26 @@
 package com.jellypudding.offlineclient.rig.suite;
 
+import com.jellypudding.offlineclient.config.MapFiles;
+import com.jellypudding.offlineclient.config.SpongeSchematic;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.suite.Motion.Moved;
 import com.jellypudding.offlineclient.setting.ActionSetting;
+import com.jellypudding.offlineclient.util.MapPicture;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +55,20 @@ public final class WorldSuite implements Suite {
     private static final double LOOKED_AWAY = 8;
     private static final double ENDER_EYES = 2.55;
     private static final Pattern SQUARE = Pattern.compile("to (-?[0-9]+) (-?[0-9]+)");
+    private static final String CARTOGRAPHY_TABLE = "cartography_table";
+    private static final String BARREL = "barrel";
+    private static final int SIDE = MapPicture.SIDE;
+    // The files of a print folder in the order the printer takes them with what it has to say
+    // of each. The lined one is a picture it would print had a chest held its block.
+    private static final List<MapFile> MAP_FILES = List.of(
+        new MapFile("rig 1 narrow", SIDE - 1, SIDE, 1, Blocks.STONE, Blocks.STONE,
+            "is " + (SIDE - 1) + " by " + SIDE + " blocks across"),
+        new MapFile("rig 2 stepped", SIDE, SIDE, 2, Blocks.STONE, Blocks.STONE, "is a staircased map"),
+        new MapFile("rig 3 wet", SIDE, SIDE, 1, Blocks.STONE, Blocks.WATER, "which nobody places by hand"),
+        new MapFile("rig 4 lined", SIDE, SIDE + 1, 1, Blocks.COBBLESTONE, Blocks.COBBLESTONE,
+            "needs Cobblestone and no marked chest"),
+        new MapFile("rig 5 flat", SIDE, SIDE, 1, Blocks.STONE, Blocks.STONE,
+            "takes " + SIDE * SIDE + " blocks of 1 kind"));
 
     private BlockPos home;
 
@@ -94,6 +117,8 @@ public final class WorldSuite implements Suite {
         plays.put("BrushReader names the find you brush", this::brushReader);
         plays.put("MapPrinter asks for the blocks of its station and turns down one where the picture goes",
             this::mapPrinter);
+        plays.put("MapPrinter starts on the flat picture in its folder and says what is wrong with every other"
+            + " file", this::mapFiles);
         plays.put("SpawnProofer lights the dark ground at night", this::spawnProofer);
         plays.put("Painter covers the block it is told to cover", this::painter);
         plays.put("BlockSwap swaps a path for grass", this::blockSwap);
@@ -157,15 +182,18 @@ public final class WorldSuite implements Suite {
         rig.controls().holdMouse(ATTACK);
         rig.until("the first block of ore to break", LONG_BREAK, mc -> mc.level.getBlockState(first).isAir());
         rig.controls().releaseMouse(ATTACK);
-        int took = Props.await(rig, "the rest of the vein to break", WORK_TICKS, () -> {
-            for (int across = -2; across <= 2; across++) {
-                if (!Props.is(rig, home.offset(across, 0, -2), AIR)) {
-                    return false;
-                }
-            }
-            return true;
-        });
+        int took = Props.await(rig, "the rest of the vein to break", WORK_TICKS, () -> rowGone(rig, 2));
         rig.note("The other four blocks were gone about " + took + " ticks after the first");
+    }
+
+    // The row two blocks north of home this far to each side of it.
+    private boolean rowGone(Rig rig, int reach) {
+        for (int across = -reach; across <= reach; across++) {
+            if (!Props.is(rig, home.offset(across, 0, -2), AIR)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void autoTool(Rig rig) {
@@ -369,14 +397,7 @@ public final class WorldSuite implements Suite {
         Props.hold(rig, 0);
         rig.client().enable("Excavator");
         clickCorners(rig, home.offset(-1, 0, -2), Direction.SOUTH, home.offset(1, 0, -2));
-        int took = Props.await(rig, "the three blocks to be dug out", WORK_TICKS, () -> {
-            for (int across = -1; across <= 1; across++) {
-                if (!Props.is(rig, home.offset(across, 0, -2), AIR)) {
-                    return false;
-                }
-            }
-            return true;
-        });
+        int took = Props.await(rig, "the three blocks to be dug out", WORK_TICKS, () -> rowGone(rig, 1));
         rig.note("The box was dug out after about " + took + " ticks");
     }
 
@@ -641,11 +662,118 @@ public final class WorldSuite implements Suite {
         }
     }
 
-    // A whole print takes hours and is not played here.
-    private void mapPrinter(Rig rig) {
+    // A map file the way an export writes one. The floor fills the bottom layer and the corner
+    // block lies at the north west of the top layer.
+    private record MapFile(String name, int wide, int length, int layers, Block floor, Block corner, String told) {
+
+        private String fileName() {
+            return name + SpongeSchematic.EXTENSION;
+        }
+
+        private boolean toldIn(String line) {
+            return line.contains(fileName()) && line.contains(told);
+        }
+
+        private boolean write(Path folder) {
+            SpongeSchematic file = new SpongeSchematic(wide, layers, length);
+            for (int y = 0; y < layers; y++) {
+                for (int z = 0; z < length; z++) {
+                    for (int x = 0; x < wide; x++) {
+                        boolean atCorner = y == layers - 1 && x == 0 && z == 0;
+                        Block block = atCorner ? corner : y == 0 ? floor : Blocks.AIR;
+                        file.addBlock(block.defaultBlockState());
+                    }
+                }
+            }
+            return SpongeSchematic.write(file.toTag(name, NAME, Vec3i.ZERO), folder.resolve(fileName()));
+        }
+    }
+
+    // A whole print takes hours and is not played here. The printer goes through its folder from
+    // A to Z and has an answer for every file.
+    private void mapFiles(Rig rig) throws IOException {
         World world = rig.world();
         Module printer = rig.client().module("MapPrinter");
+        Path folder = rig.ask(mc -> MapFiles.folder());
         int mark = rig.client().chatMark();
+        int edge = startMarking(rig, mark);
+        BlockPos table = new BlockPos(edge + 2, home.getY(), home.getZ());
+        BlockPos maps = table.south();
+        BlockPos finished = table.north();
+        BlockPos dump = table.north(2);
+        BlockPos stock = table.south(2);
+        try {
+            for (MapFile file : MAP_FILES) {
+                rig.expect(file.write(folder), file.fileName() + " could not be written");
+            }
+            world.teleport(edge + 0.5, home.getY(), home.getZ() + 0.5, -90, 0);
+            world.setBlock(table, CARTOGRAPHY_TABLE);
+            world.setBlock(maps, "chest");
+            world.setBlock(finished, BARREL);
+            world.setBlock(dump, BARREL);
+            world.setBlock(stock, BARREL + "{Items:[{Slot:0b,id:\"minecraft:" + STONE + "\",count:64}]}");
+            rig.ticks(SEEN_TICKS);
+            mark(rig, mark, table, "chest with empty maps");
+            mark(rig, mark, maps, "finished maps go into");
+            mark(rig, mark, finished, "leftovers go into");
+            mark(rig, mark, dump, "washes the map away");
+            // The table stands for a square that is mined clear.
+            mark(rig, mark, table, "every chest of materials");
+            mark(rig, mark, stock, "marked a chest of Stone");
+            rig.act(mc -> mc.player.closeContainer());
+            mark(rig, mark, table, "is set up");
+            for (MapFile file : MAP_FILES) {
+                Props.await(rig, "MapPrinter to say that " + file.fileName() + " " + file.told(), WORK_TICKS,
+                    () -> rig.client().saidSince(mark).stream().anyMatch(file::toldIn));
+            }
+            rig.expect(rig.ask(mc -> printer.isEnabled()), "MapPrinter went off with a picture left to print");
+        } finally {
+            // A station left with a file would carry on with it in a later case.
+            pressMarkStation(rig);
+            rig.client().disable("MapPrinter");
+            for (MapFile file : MAP_FILES) {
+                Files.deleteIfExists(folder.resolve(file.fileName()));
+            }
+            clear(world, List.of(table, maps, finished, dump, stock));
+        }
+    }
+
+    private void mapPrinter(Rig rig) {
+        World world = rig.world();
+        int mark = rig.client().chatMark();
+        int edge = startMarking(rig, mark);
+        BlockPos inside = new BlockPos(edge - 2, home.getY(), home.getZ());
+        BlockPos table = new BlockPos(edge + 2, home.getY(), home.getZ());
+        BlockPos chest = table.south();
+        try {
+            world.teleport(edge + 0.5, home.getY(), home.getZ() + 0.5, -90, 0);
+            world.setBlock(inside, CARTOGRAPHY_TABLE);
+            world.setBlock(table, CARTOGRAPHY_TABLE);
+            world.setBlock(chest, "chest");
+            rig.ticks(SEEN_TICKS);
+            mark(rig, mark, inside, "stands where the picture goes");
+            mark(rig, mark, table, "chest with empty maps");
+            mark(rig, mark, chest, "finished maps go into");
+            rig.expect(rig.ask(mc -> mc.gui.screen() == null), "A marking click opened the block it marked");
+        } finally {
+            rig.client().disable("MapPrinter");
+            clear(world, List.of(inside, table, chest));
+        }
+    }
+
+    // Presses the row that starts a station and reads the east edge of the map square off the
+    // answer.
+    private static int startMarking(Rig rig, int since) {
+        pressMarkStation(rig);
+        awaitSaid(rig, since, "Right click the cartography table");
+        Matcher square = SQUARE.matcher(String.join(" ", rig.client().saidSince(since)));
+        rig.expect(square.find(), "MapPrinter did not name its map square");
+        return Integer.parseInt(square.group(1));
+    }
+
+    // The first press only arms the row.
+    private static void pressMarkStation(Rig rig) {
+        Module printer = rig.client().module("MapPrinter");
         rig.act(mc -> {
             ActionSetting row = (ActionSetting) printer.getSetting("Mark station");
             row.press();
@@ -653,32 +781,15 @@ public final class WorldSuite implements Suite {
                 row.press();
             }
         });
-        awaitSaid(rig, mark, "Right click the cartography table");
-        Matcher square = SQUARE.matcher(String.join(" ", rig.client().saidSince(mark)));
-        rig.expect(square.find(), "MapPrinter did not name its map square");
-        int edge = Integer.parseInt(square.group(1));
-        BlockPos inside = new BlockPos(edge - 2, home.getY(), home.getZ());
-        BlockPos table = new BlockPos(edge + 2, home.getY(), home.getZ());
-        BlockPos chest = table.south();
-        try {
-            world.teleport(edge + 0.5, home.getY(), home.getZ() + 0.5, -90, 0);
-            world.setBlock(inside, "cartography_table");
-            world.setBlock(table, "cartography_table");
-            world.setBlock(chest, "chest");
-            rig.ticks(SEEN_TICKS);
-            click(rig, inside);
-            awaitSaid(rig, mark, "stands where the picture goes");
-            click(rig, table);
-            awaitSaid(rig, mark, "chest with empty maps");
-            click(rig, chest);
-            awaitSaid(rig, mark, "finished maps go into");
-            rig.expect(rig.ask(mc -> mc.gui.screen() == null), "A marking click opened the block it marked");
-        } finally {
-            rig.client().disable("MapPrinter");
-            for (BlockPos block : List.of(inside, table, chest)) {
-                world.setBlock(block, AIR);
-            }
-        }
+    }
+
+    private static void mark(Rig rig, int since, BlockPos block, String answer) {
+        click(rig, block);
+        awaitSaid(rig, since, answer);
+    }
+
+    private static void clear(World world, List<BlockPos> blocks) {
+        world.quietly(blocks.stream().map(block -> "setblock " + World.at(block) + " " + AIR).toList());
     }
 
     private static void click(Rig rig, BlockPos block) {

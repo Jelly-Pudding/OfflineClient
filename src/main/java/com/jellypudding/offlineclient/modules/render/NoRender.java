@@ -10,16 +10,26 @@ import com.jellypudding.offlineclient.setting.RegistryListSetting;
 import com.jellypudding.offlineclient.setting.TextSetting;
 import com.jellypudding.offlineclient.util.ChunkRebuild;
 import com.jellypudding.offlineclient.util.SignWords;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.client.resources.model.EquipmentClientInfo.LayerType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.SignText;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +41,8 @@ public final class NoRender extends Module {
     public enum Banners { SHOW, POLE_ONLY, HIDE }
 
     private static final int SIGN_CACHE = 4096;
+    // As far as the game shows a name tag.
+    private static final double LABEL_RANGE = 64;
 
     // The worn armour of people and mobs and of wolves and horses and llamas and nautiluses.
     // Saddles and harnesses and wings stay drawn.
@@ -90,11 +102,22 @@ public final class NoRender extends Module {
         "The spinning mob inside a spawner is not drawn.", false);
     private final BoolSetting deadEntities = new BoolSetting("Dead entities",
         "Entities vanish as soon as they die instead of playing the death animation.", false);
+    private final BoolSetting crowds = new BoolSetting("Crowded mobs",
+        "Draws one mob for all of a kind that stand in one block and writes their number over it. A mob farm"
+            + " then costs far fewer frames.", false);
     private final BoolSetting nametags = new BoolSetting("Nametags",
         "The vanilla name labels above entities are not drawn.", false);
 
+    // Mobs that look alike in one block. None of them has a name or rides or is ridden.
+    private record Crowd(EntityType<?> type, boolean baby, BlockPos block) {
+    }
+
     private final ChunkRebuild rebuild = new ChunkRebuild();
     private int meshKey;
+
+    // The mobs left out of a crowd and the size of the crowd by the one mob drawn for it.
+    private final IntSet crowded = new IntOpenHashSet();
+    private final Int2IntMap crowdSizes = new Int2IntOpenHashMap();
 
     // A sign keeps the same text object until it is edited and the answer is worked out once for
     // each.
@@ -108,8 +131,9 @@ public final class NoRender extends Module {
         addSettings(armour, beaconBeams, fallingBlocks, worldBorder, glint, fireworks,
             signText, signWords, banners, itemFrames, enchantingBook, blockCracks, caveCulling, mapMarkers,
             mapContents, barriers, textureRotations, blockEntities, entities, dropSpawnPackets,
-            glowing, spawnerMobs, deadEntities, nametags);
-        searchTags("hide", "no armor", "beacon", "glint", "banner", "sign", "censor signs");
+            glowing, spawnerMobs, deadEntities, crowds, nametags);
+        searchTags("hide", "no armor", "beacon", "glint", "banner", "sign", "censor signs", "combine mobs",
+            "mob farm");
     }
 
     // Culling and rotations are baked into the chunk meshes. They need a rebuild.
@@ -122,6 +146,8 @@ public final class NoRender extends Module {
     @Override
     protected void onDisable() {
         rebuildChunks();
+        crowded.clear();
+        crowdSizes.clear();
     }
 
     @Subscribe
@@ -129,6 +155,33 @@ public final class NoRender extends Module {
         int key = meshKey();
         rebuild.tick(key != meshKey);
         meshKey = key;
+        countCrowds();
+    }
+
+    // The mob with the lowest number stands for its crowd. The same one stays drawn from tick
+    // to tick.
+    private void countCrowds() {
+        crowded.clear();
+        crowdSizes.clear();
+        if (!crowds.isOn()) {
+            return;
+        }
+        Map<Crowd, IntList> found = new HashMap<>();
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof Mob mob && mob.isAlive() && !mob.hasCustomName() && !mob.isPassenger()
+                && !mob.isVehicle()) {
+                found.computeIfAbsent(new Crowd(mob.getType(), mob.isBaby(), mob.blockPosition()),
+                    crowd -> new IntArrayList()).add(mob.getId());
+            }
+        }
+        for (IntList crowd : found.values()) {
+            if (crowd.size() > 1) {
+                int drawn = crowd.intStream().min().orElseThrow();
+                crowded.addAll(crowd);
+                crowded.remove(drawn);
+                crowdSizes.put(drawn, crowd.size());
+            }
+        }
     }
 
     private int meshKey() {
@@ -237,10 +290,17 @@ public final class NoRender extends Module {
         if (!isEnabled()) {
             return false;
         }
-        if (entities.contains(entity.getType())) {
+        if (entities.contains(entity.getType()) || crowded.contains(entity.getId())) {
             return true;
         }
         return deadEntities.isOn() && entity instanceof LivingEntity living && living.isDeadOrDying();
+    }
+
+    // What is written over the one mob drawn for a crowd. Null for every other entity and for
+    // a crowd too far off to read.
+    public Component crowdLabel(Entity entity, double distanceSquared) {
+        int size = isEnabled() && distanceSquared < LABEL_RANGE * LABEL_RANGE ? crowdSizes.get(entity.getId()) : 0;
+        return size == 0 ? null : Component.literal("×" + size);
     }
 
     public boolean dropsSpawnPacket(EntityType<?> type) {

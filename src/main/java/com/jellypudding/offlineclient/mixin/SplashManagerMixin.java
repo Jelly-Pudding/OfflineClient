@@ -1,7 +1,6 @@
 package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.util.ColorUtil;
-
 import net.minecraft.client.gui.components.SplashRenderer;
 import net.minecraft.client.resources.SplashManager;
 import net.minecraft.network.chat.Component;

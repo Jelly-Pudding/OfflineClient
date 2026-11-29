@@ -32,8 +32,8 @@ import com.jellypudding.offlineclient.util.Hands;
 import com.jellypudding.offlineclient.util.HeldKey;
 import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.InventoryUtil;
-import com.jellypudding.offlineclient.util.ItemUtil;
 import com.jellypudding.offlineclient.util.InventoryUtil.SlotSwap;
+import com.jellypudding.offlineclient.util.ItemUtil;
 import com.jellypudding.offlineclient.util.Leave;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.PacketBreaker;
@@ -56,8 +56,8 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
@@ -123,6 +123,17 @@ public final class HighwayBuilder extends Module {
         Slope(int rise) {
             this.rise = rise;
         }
+
+        // A step steeper one way. A drop levels out before it climbs.
+        private Slope tilted(int by) {
+            int wanted = Math.clamp(rise + by, DOWN.rise, UP.rise);
+            for (Slope each : values()) {
+                if (each.rise == wanted) {
+                    return each;
+                }
+            }
+            return this;
+        }
     }
 
     // Why the module is not simply building or walking. The word follows the distance.
@@ -152,9 +163,9 @@ public final class HighwayBuilder extends Module {
         .describe(Slope.UP, "Climbs a block for every block forward.")
         .describe(Slope.DOWN, "Drops a block for every block forward.");
     private final KeybindSetting upKey = new KeybindSetting("Up key",
-        "Starts a climb or levels the highway out again.", KeybindSetting.UNBOUND);
+        "Tilts the highway a step up. A drop levels out and a level highway climbs.", KeybindSetting.UNBOUND);
     private final KeybindSetting downKey = new KeybindSetting("Down key",
-        "Starts a drop or levels the highway out again.", KeybindSetting.UNBOUND);
+        "Tilts the highway a step down. A climb levels out and a level highway drops.", KeybindSetting.UNBOUND);
     private final BoolSetting levelOut = new BoolSetting("Level out",
         "Levels the highway out once its floor reaches a height.", false)
         .under(slope, Slope.UP, Slope.DOWN);
@@ -243,7 +254,7 @@ public final class HighwayBuilder extends Module {
         .under(rotation, Rotation.MINE, Rotation.BOTH);
     private final NumberSetting savePickaxes = new NumberSetting("Save pickaxes",
         "Turns the module off once you are down to this many pickaxes. Zero never stops.",
-        1, 0, 36, 1).max(36);
+        0, 0, 36, 1).max(36);
     private final NumberSetting placeDelay = new NumberSetting("Place delay",
         "Ticks between one placement and the next.", 0, 0, 20, 1, " ticks");
     private final NumberSetting placementsPerTick = new NumberSetting("Placements per tick",
@@ -461,9 +472,20 @@ public final class HighwayBuilder extends Module {
             return;
         }
         if (event.presses(upKey)) {
-            slope.setValue(slope.is(Slope.UP) ? Slope.FLAT : Slope.UP);
+            tilt(Slope.UP.rise);
         } else if (event.presses(downKey)) {
-            slope.setValue(slope.is(Slope.DOWN) ? Slope.FLAT : Slope.DOWN);
+            tilt(Slope.DOWN.rise);
+        }
+    }
+
+    // A press that asks for more of the same changes nothing. The stairs already built ahead
+    // go on for a while and a second press must not undo the first.
+    private void tilt(int by) {
+        Slope tilted = slope.getValue().tilted(by);
+        if (slope.is(tilted)) {
+            tell(tilted == Slope.UP ? "already climbs." : "already drops.");
+        } else {
+            slope.setValue(tilted);
         }
     }
 
@@ -474,61 +496,13 @@ public final class HighwayBuilder extends Module {
         placeTarget = null;
         outOfBlocks = false;
         status = Status.NONE;
-        // A dead player still ticks and the server ignores every click it makes.
-        if (mc.player.isDeadOrDying()) {
-            stop("HighwayBuilder stopped because you died.");
-            return;
-        }
-        if (place.movedAway()) {
-            stop("HighwayBuilder stopped because you changed world.");
-            return;
-        }
-        if (!walker.isLocked()) {
-            lockAxis();
-        }
-        status = pauseReason();
-        if (status != Status.NONE) {
-            forward.letGo();
-            bowDraw.letGo();
-            BlockMiner.release();
-            return;
-        }
-        if (!safeToWork()) {
+        if (!ready()) {
             return;
         }
         boolean auto = movement.is(Movement.AUTO);
-        // Manual hands the walking back rather than leaving the key held. Standing still is
-        // then no reason to give up.
-        if (!auto) {
-            forward.letGo();
-            stepping = false;
-            idleTicks = 0;
-        }
         double here = walker.travelled();
-        followSlope(here);
-        if (!stepping) {
-            walker.holdLane(homeLane());
-        }
-        walker.holdAxis(auto && !freeLook.isOn());
-        trackProgress();
-
-        runEnd = endDepth(here);
-        gatherStretch(here - BEHIND, Math.min(here + AHEAD, runEnd + AxisWalker.BESIDE));
-        countPassed(here);
-        if (shootCrystal()) {
-            status = Status.CRYSTAL;
-            idleTicks = 0;
-            forward.letGo();
-            return;
-        }
-        if (levelUp(here)) {
-            forward.letGo();
-            return;
-        }
-        if (supplies.tick()) {
-            status = supplies.grinding() ? Status.GRINDING
-                : supplies.restocking() ? Status.RESTOCKING : Status.NONE;
-            idleTicks = 0;
+        steer(here, auto);
+        if (calledAway(here)) {
             forward.letGo();
             return;
         }
@@ -548,11 +522,72 @@ public final class HighwayBuilder extends Module {
         }
         if (here >= runEnd - END_SLACK) {
             finish();
-            return;
-        }
-        if (auto) {
+        } else if (auto) {
             moveOn(here);
         }
+    }
+
+    // False once the run is over and whilst something holds it up.
+    private boolean ready() {
+        // A dead player still ticks and the server ignores every click it makes.
+        if (mc.player.isDeadOrDying()) {
+            stop("HighwayBuilder stopped because you died.");
+            return false;
+        }
+        if (place.movedAway()) {
+            stop("HighwayBuilder stopped because you changed world.");
+            return false;
+        }
+        if (!walker.isLocked()) {
+            lockAxis();
+        }
+        status = pauseReason();
+        if (status != Status.NONE) {
+            forward.letGo();
+            bowDraw.letGo();
+            BlockMiner.release();
+            return false;
+        }
+        return safeToWork();
+    }
+
+    private void steer(double here, boolean auto) {
+        // Manual hands the walking back rather than leaving the key held. Standing still is
+        // then no reason to give up.
+        if (!auto) {
+            forward.letGo();
+            stepping = false;
+            idleTicks = 0;
+        }
+        followSlope(here);
+        if (!stepping) {
+            walker.holdLane(homeLane());
+        }
+        walker.holdAxis(auto && !freeLook.isOn());
+        trackProgress();
+        runEnd = endDepth(here);
+        gatherStretch(here - BEHIND, Math.min(here + AHEAD, runEnd + AxisWalker.BESIDE));
+        countPassed(here);
+    }
+
+    // A crystal to shoot and a floor to climb back to and supplies to fetch all come before
+    // the building.
+    private boolean calledAway(double here) {
+        if (shootCrystal()) {
+            status = Status.CRYSTAL;
+            idleTicks = 0;
+            return true;
+        }
+        if (levelUp(here)) {
+            return true;
+        }
+        if (supplies.tick()) {
+            status = supplies.grinding() ? Status.GRINDING
+                : supplies.restocking() ? Status.RESTOCKING : Status.NONE;
+            idleTicks = 0;
+            return true;
+        }
+        return false;
     }
 
     // The next axis or diagonal is looked for once when the run starts and again when Stop at

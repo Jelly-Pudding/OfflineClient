@@ -21,6 +21,8 @@ public final class RigConfig {
     private static final String PARTNER = "partner";
     private static final String LINK_PROPERTY = "rig.link";
     private static final String CONTROL_PROPERTY = "rig.control";
+    private static final String ONLINE_PROPERTY = "rig.online";
+    private static final String CLAIMS_PROPERTY = "rig.claims";
     private static final String SEPARATOR = ",";
 
     private RigConfig() {
@@ -95,6 +97,18 @@ public final class RigConfig {
     // fail. One that still passes proves nothing.
     public static boolean control() {
         return Boolean.getBoolean(CONTROL_PROPERTY);
+    }
+
+    // True for an online run. The game asks the rig's own stand in for the account services
+    // and the Online suite plays alone.
+    public static boolean online() {
+        return Boolean.getBoolean(ONLINE_PROPERTY);
+    }
+
+    // A plugin that tells every game the server refuses unsigned chat whilst the server takes
+    // it. Empty when the local settings name none.
+    public static String claims() {
+        return System.getProperty(CLAIMS_PROPERTY, "").trim();
     }
 
     public static boolean ownerData() {

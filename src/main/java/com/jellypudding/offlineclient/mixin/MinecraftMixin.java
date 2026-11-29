@@ -8,6 +8,7 @@ import com.jellypudding.offlineclient.modules.player.FrameInput;
 import com.jellypudding.offlineclient.modules.player.Ghost;
 import com.jellypudding.offlineclient.modules.player.Multitask;
 import com.jellypudding.offlineclient.modules.player.NoInteract;
+import com.jellypudding.offlineclient.modules.render.ClearView;
 import com.jellypudding.offlineclient.modules.render.Esp;
 import com.jellypudding.offlineclient.modules.render.Freecam;
 import com.jellypudding.offlineclient.util.AttackTimer;
@@ -188,6 +189,15 @@ public abstract class MinecraftMixin {
         if (OfflineClient.INSTANCE.getEventBus().post(new RightClickEvent(offlineclient$blank, byModule))
             .isCancelled()) {
             ci.cancel();
+        }
+    }
+
+    // The one place the game asks whether to leave part of the debug screen out.
+    @Inject(method = "showOnlyReducedInfo()Z", at = @At("HEAD"), cancellable = true)
+    private void onShowOnlyReducedInfo(CallbackInfoReturnable<Boolean> cir) {
+        ClearView clearView = Modules.active(ClearView.class);
+        if (clearView != null && clearView.blocksReducedDebug()) {
+            cir.setReturnValue(false);
         }
     }
 

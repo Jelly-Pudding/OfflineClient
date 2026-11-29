@@ -327,6 +327,17 @@ public final class BlockEsp extends Module {
 
     // Blocks of one kind that touch even at a corner count as one find.
     private void regroup(List<Target> targets) {
+        index(targets);
+        LongArrayList pending = new LongArrayList();
+        for (Target target : targets) {
+            long start = key(target.x(), target.y(), target.z());
+            if (groupOf.get(start) == -1) {
+                groupCenters.add(flood(start, target.block(), groupCenters.size(), pending));
+            }
+        }
+    }
+
+    private void index(List<Target> targets) {
         blockAt.clear();
         groupOf.clear();
         groupCenters.clear();
@@ -343,47 +354,43 @@ public final class BlockEsp extends Module {
                 fitted.put(at, shape.bounds().move(target.x(), target.y(), target.z()));
             }
         }
-        LongArrayList pending = new LongArrayList();
-        for (Target target : targets) {
-            long start = key(target.x(), target.y(), target.z());
-            if (groupOf.get(start) != -1) {
-                continue;
-            }
-            int id = groupCenters.size();
-            groupOf.put(start, id);
-            pending.add(start);
-            int minX = target.x();
-            int minY = target.y();
-            int minZ = target.z();
-            int maxX = minX;
-            int maxY = minY;
-            int maxZ = minZ;
-            while (!pending.isEmpty()) {
-                long pos = pending.removeLong(pending.size() - 1);
-                int x = BlockPos.getX(pos);
-                int y = BlockPos.getY(pos);
-                int z = BlockPos.getZ(pos);
-                minX = Math.min(minX, x);
-                minY = Math.min(minY, y);
-                minZ = Math.min(minZ, z);
-                maxX = Math.max(maxX, x);
-                maxY = Math.max(maxY, y);
-                maxZ = Math.max(maxZ, z);
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dy = -1; dy <= 1; dy++) {
-                        for (int dz = -1; dz <= 1; dz++) {
-                            long next = key(x + dx, y + dy, z + dz);
-                            if (next != pos && blockAt.get(next) == target.block()
-                                && groupOf.get(next) == -1) {
-                                groupOf.put(next, id);
-                                pending.add(next);
-                            }
-                        }
+    }
+
+    // Gives every block of the kind that hangs together with the first the group's number. The
+    // middle of the group comes back.
+    private Vec3 flood(long first, Block block, int group, LongArrayList pending) {
+        groupOf.put(first, group);
+        pending.add(first);
+        int minX = BlockPos.getX(first);
+        int minY = BlockPos.getY(first);
+        int minZ = BlockPos.getZ(first);
+        int maxX = minX;
+        int maxY = minY;
+        int maxZ = minZ;
+        while (!pending.isEmpty()) {
+            long pos = pending.removeLong(pending.size() - 1);
+            minX = Math.min(minX, BlockPos.getX(pos));
+            minY = Math.min(minY, BlockPos.getY(pos));
+            minZ = Math.min(minZ, BlockPos.getZ(pos));
+            maxX = Math.max(maxX, BlockPos.getX(pos));
+            maxY = Math.max(maxY, BlockPos.getY(pos));
+            maxZ = Math.max(maxZ, BlockPos.getZ(pos));
+            claimNeighbours(pos, block, group, pending);
+        }
+        return new Vec3((minX + maxX + 1) / 2.0, (minY + maxY + 1) / 2.0, (minZ + maxZ + 1) / 2.0);
+    }
+
+    private void claimNeighbours(long pos, Block block, int group, LongArrayList pending) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    long next = BlockPos.offset(pos, dx, dy, dz);
+                    if (next != pos && blockAt.get(next) == block && groupOf.get(next) == -1) {
+                        groupOf.put(next, group);
+                        pending.add(next);
                     }
                 }
             }
-            groupCenters.add(new Vec3((minX + maxX + 1) / 2.0,
-                (minY + maxY + 1) / 2.0, (minZ + maxZ + 1) / 2.0));
         }
     }
 

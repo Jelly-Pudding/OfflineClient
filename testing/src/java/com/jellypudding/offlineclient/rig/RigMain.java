@@ -15,6 +15,7 @@ import com.jellypudding.offlineclient.rig.suite.HuntingSuite;
 import com.jellypudding.offlineclient.rig.suite.MiscSuite;
 import com.jellypudding.offlineclient.rig.suite.ModesSuite;
 import com.jellypudding.offlineclient.rig.suite.MovementSuite;
+import com.jellypudding.offlineclient.rig.suite.OnlineSuite;
 import com.jellypudding.offlineclient.rig.suite.PlayerSuite;
 import com.jellypudding.offlineclient.rig.suite.RenderSuite;
 import com.jellypudding.offlineclient.rig.suite.ScenariosSuite;
@@ -59,7 +60,7 @@ public final class RigMain implements FabricClientGameTest {
         try {
             rig.frames().drawAt(FRAME_WIDTH, FRAME_HEIGHT);
             Ledger.write(rig);
-            for (Suite suite : rig.control() ? moduleSuites() : suites()) {
+            for (Suite suite : RigConfig.online() ? onlineSuites() : rig.control() ? moduleSuites() : suites()) {
                 run(rig, suite);
             }
         } finally {
@@ -84,6 +85,12 @@ public final class RigMain implements FabricClientGameTest {
         return List.of(new ScenariosSuite(), new MovementSuite(), new CombatSuite(), new WorldSuite(),
             new PlayerSuite(), new MiscSuite(), new StationsSuite(), new BuildersSuite(), new HuntingSuite(),
             new TogetherSuite(), new ModesSuite(), new RenderSuite(), new ServerSuite());
+    }
+
+    // An online run plays these alone. The game asks the rig's own stand in for the account
+    // services there and every other suite was proven without one.
+    private static List<Suite> onlineSuites() {
+        return List.of(new OnlineSuite());
     }
 
     // A suite that breaks outside its cases is written down as one failed case and the next

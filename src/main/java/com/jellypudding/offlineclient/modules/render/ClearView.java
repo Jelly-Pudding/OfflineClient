@@ -74,15 +74,17 @@ public final class ClearView extends Module {
         "Hides the new recipe pop ups in the top right corner.", false);
     private final BoolSetting advancementToasts = new BoolSetting("Advancement toasts",
         "Hides the advancement pop ups in the top right corner.", false);
+    private final BoolSetting reducedDebug = new BoolSetting("Reduced debug screen",
+        "Shows the whole debug screen on a server that asks the game to leave your position out of it.", true);
 
     public ClearView() {
         super("ClearView", "Removes screen overlays that hide what you need to see.", Category.RENDER);
         addSettings(pumpkin, powderSnow, vignette, fire, lowerFire, water, blockInFace, fog, particles,
             particleTypes, eatingCrumbs, spyglass, bossBars, scoreboard, titles, itemNames,
             effectIcons, totemPop, crosshair, magicText, signatureBar, tutorialTips, recipeToasts,
-            advancementToasts);
+            advancementToasts, reducedDebug);
         searchTags("no fog", "no fire", "no overlay", "no particles", "norender", "toasts",
-            "tutorial");
+            "tutorial", "reduced debug info", "coordinates");
     }
 
     public boolean blocksPumpkin() {
@@ -132,6 +134,10 @@ public final class ClearView extends Module {
 
     public boolean blocksCrosshair() {
         return crosshair.isOn();
+    }
+
+    public boolean blocksReducedDebug() {
+        return reducedDebug.isOn();
     }
 
     public boolean blocksMagicText() {

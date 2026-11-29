@@ -46,17 +46,11 @@ public abstract class ClientLevelMixin {
     }
 
     // Block crumbs are made here and never pass through the particle engine's options path.
-    @Inject(method = "addDestroyBlockEffect(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
+    @Inject(
+        method = {"addDestroyBlockEffect(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
+            "addBreakingBlockEffects(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)V"},
         at = @At("HEAD"), cancellable = true)
-    private void onDestroyBlockEffect(CallbackInfo ci) {
-        if (offlineclient$blocksBlockParticles()) {
-            ci.cancel();
-        }
-    }
-
-    @Inject(method = "addBreakingBlockEffects(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)V",
-        at = @At("HEAD"), cancellable = true)
-    private void onBreakingBlockEffect(CallbackInfo ci) {
+    private void onBlockCrumbs(CallbackInfo ci) {
         if (offlineclient$blocksBlockParticles()) {
             ci.cancel();
         }

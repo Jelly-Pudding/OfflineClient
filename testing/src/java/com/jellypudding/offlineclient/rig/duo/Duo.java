@@ -128,6 +128,15 @@ public final class Duo {
         leadHome();
     }
 
+    // The second player leaves and joins again with its client the way a first run starts. A
+    // setting that only counts from the next join is put back before it leaves.
+    public void partnerRejoin() {
+        partner.ask("defaults");
+        partner.ask("leave");
+        partner.ask("join", PaperServer.address());
+        partnerHome();
+    }
+
     public Map<String, String> lead() {
         return server.player(rig.world().player());
     }

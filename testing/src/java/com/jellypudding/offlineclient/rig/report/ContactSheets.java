@@ -3,7 +3,6 @@ package com.jellypudding.offlineclient.rig.report;
 import com.jellypudding.offlineclient.rig.core.Outcome;
 import com.jellypudding.offlineclient.rig.core.Verdict;
 
-import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -17,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import javax.imageio.ImageIO;
 
 // Puts the pictures of a run on sheets of six with the name of each above it. One sheet shows
 // what six separate pictures would.

@@ -89,6 +89,13 @@ public final class Frames {
         return frame;
     }
 
+    // A picture together with every entity the world of that frame showed.
+    public List<FrameTap.Seen> entities(String name) {
+        FrameTap.arm();
+        shot(name);
+        return rig.ask(mc -> FrameTap.entitiesTaken());
+    }
+
     private static String fileName(String name) {
         return name.toLowerCase(Locale.ROOT).replaceAll(UNSAFE, "_");
     }

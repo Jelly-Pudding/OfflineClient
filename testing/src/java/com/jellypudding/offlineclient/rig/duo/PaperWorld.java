@@ -3,10 +3,13 @@ package com.jellypudding.offlineclient.rig.duo;
 import com.jellypudding.offlineclient.rig.core.Heard;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
+import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -50,9 +53,13 @@ public final class PaperWorld extends World {
         rig.act(mc -> ConnectScreen.startConnecting(mc.gui.screen(), mc, ServerAddress.parseString(address), entry,
             false, null));
         for (int waited = 0; waited <= JOIN_TICKS; waited++) {
-            boolean refused = rig.ask(mc -> mc.gui.screen() instanceof DisconnectedScreen);
-            if (refused) {
+            Screen screen = rig.ask(mc -> mc.gui.screen());
+            if (screen instanceof DisconnectedScreen) {
                 throw new RigFailure("The server at " + address + " turned the player away");
+            }
+            // A player who lost the server whilst dead comes back dead.
+            if (screen instanceof DeathScreen) {
+                Stage.revive(rig);
             }
             if (rig.ask(mc -> mc.player != null && mc.level != null && mc.gui.screen() == null)) {
                 rig.ticks(SYNC_TICKS);
@@ -136,6 +143,11 @@ public final class PaperWorld extends World {
     @Override
     public void foodLevel(int points) {
         quietly("probe food " + player() + " " + points);
+    }
+
+    @Override
+    public void pickSlot(int slot) {
+        quietly("probe slot " + player() + " " + slot);
     }
 
     @Override

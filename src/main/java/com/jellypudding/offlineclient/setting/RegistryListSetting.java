@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 // Ids are stored in the config and a resolved set is rebuilt on change.
@@ -100,25 +101,12 @@ public final class RegistryListSetting<T> extends Setting<Set<Identifier>> imple
 
     @Override
     public void add(T entry) {
-        Identifier id = registry.getKey(entry);
-        if (id != null && value.add(id)) {
-            rebuild();
-            changed();
-        }
+        addAll(List.of(entry));
     }
 
-    // One rebuild for the lot. Adding a whole registry one entry at a time would crawl.
     @Override
     public void addAll(Collection<? extends T> entries) {
-        boolean added = false;
-        for (T entry : entries) {
-            Identifier id = registry.getKey(entry);
-            added |= id != null && value.add(id);
-        }
-        if (added) {
-            rebuild();
-            changed();
-        }
+        alter(entries, Set::add);
     }
 
     @Override
@@ -130,21 +118,22 @@ public final class RegistryListSetting<T> extends Setting<Set<Identifier>> imple
 
     @Override
     public void remove(T entry) {
-        Identifier id = registry.getKey(entry);
-        if (id != null && value.remove(id)) {
-            rebuild();
-            changed();
-        }
+        removeAll(List.of(entry));
     }
 
     @Override
     public void removeAll(Collection<? extends T> entries) {
-        boolean removed = false;
+        alter(entries, Set::remove);
+    }
+
+    // One rebuild for the lot. A whole registry taken one entry at a time would crawl.
+    private void alter(Collection<? extends T> entries, BiPredicate<Set<Identifier>, Identifier> step) {
+        boolean altered = false;
         for (T entry : entries) {
             Identifier id = registry.getKey(entry);
-            removed |= id != null && value.remove(id);
+            altered |= id != null && step.test(value, id);
         }
-        if (removed) {
+        if (altered) {
             rebuild();
             changed();
         }

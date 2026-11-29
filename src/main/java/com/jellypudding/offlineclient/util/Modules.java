@@ -36,6 +36,7 @@ import com.jellypudding.offlineclient.modules.movement.Sneak;
 import com.jellypudding.offlineclient.modules.player.AutoExtinguish;
 import com.jellypudding.offlineclient.modules.player.AutoTool;
 import com.jellypudding.offlineclient.modules.player.ChestLink;
+import com.jellypudding.offlineclient.modules.player.InvWalk;
 import com.jellypudding.offlineclient.modules.player.NoInteract;
 import com.jellypudding.offlineclient.modules.player.ShulkerPacker;
 import com.jellypudding.offlineclient.modules.render.PearlTracker;
@@ -43,6 +44,7 @@ import com.jellypudding.offlineclient.modules.render.SteadyFrames;
 import com.jellypudding.offlineclient.modules.render.Waypoints;
 import com.jellypudding.offlineclient.modules.world.PacketMine;
 import com.jellypudding.offlineclient.modules.world.Scaffold;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.PacketType;
@@ -247,6 +249,13 @@ public final class Modules {
         }
         AutoTotem autoTotem = get(AutoTotem.class);
         return autoTotem != null && autoTotem.isLocked();
+    }
+
+    // The movement keys reach the player with no screen open and under one InvWalk walks in.
+    public static boolean keysSteer() {
+        Screen screen = OfflineClient.MC.gui.screen();
+        InvWalk invWalk = active(InvWalk.class);
+        return screen == null || (invWalk != null && invWalk.allows(screen));
     }
 
     // The sneak key held or Sneak keeping the player down.

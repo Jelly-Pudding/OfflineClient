@@ -3,7 +3,6 @@ package com.jellypudding.offlineclient.mixin;
 import com.jellypudding.offlineclient.modules.render.TimeChanger;
 import com.jellypudding.offlineclient.modules.render.Weather;
 import com.jellypudding.offlineclient.util.Modules;
-
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.ClientClockManager;
 import org.spongepowered.asm.mixin.Mixin;

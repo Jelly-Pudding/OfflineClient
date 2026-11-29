@@ -6,6 +6,7 @@ import com.jellypudding.offlineclient.event.events.PacketSendEvent;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.world.phys.AABB;
 
@@ -41,6 +42,14 @@ public final class OwnDigs {
         return INSTANCE.inside(box);
     }
 
+    // The block a packet digs at. Null for any other packet.
+    public static BlockPos dugBy(Packet<?> packet) {
+        return packet instanceof ServerboundPlayerActionPacket action
+            && (action.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                || action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)
+            ? action.getPos() : null;
+    }
+
     @Subscribe
     private void onBlockBreak(BlockBreakEvent event) {
         dug(event.getPos());
@@ -49,10 +58,9 @@ public final class OwnDigs {
     // Last of all because a packet another handler cancels never went out.
     @Subscribe(priority = Subscribe.LAST)
     private void onPacketSend(PacketSendEvent event) {
-        if (event.getPacket() instanceof ServerboundPlayerActionPacket packet
-            && (packet.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
-                || packet.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
-            dug(packet.getPos());
+        BlockPos pos = dugBy(event.getPacket());
+        if (pos != null) {
+            dug(pos);
         }
     }
 

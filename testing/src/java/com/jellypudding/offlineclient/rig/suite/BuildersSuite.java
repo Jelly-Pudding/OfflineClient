@@ -36,7 +36,16 @@ public final class BuildersSuite implements Suite {
     private static final int PATTERN = 25;
     private static final int STACK = 64;
     private static final int CLIMBED = 3;
-    private static final int SPARE_PICKAXES = 4;
+    private static final int UP_KEY = InputConstants.KEY_U;
+    private static final String UP_KEY_NAME = "u";
+    private static final int DOWN_KEY = InputConstants.KEY_J;
+    private static final String DOWN_KEY_NAME = "j";
+    private static final int SLOPE_TICKS = 1200;
+    // A bend lies at most eight blocks ahead of the player.
+    private static final int PAST_BEND = 10;
+    private static final int LEVEL_RUN = 5;
+    private static final int SLOPE_RUN = 90;
+    private static final int SLOPE_RISE = 26;
 
     private BlockPos home;
 
@@ -61,6 +70,8 @@ public final class BuildersSuite implements Suite {
         plays.put("TemplateTool saves a build and AutoBuild puts it up again", this::templateTool);
         plays.put("AutoWither builds a wither", this::autoWither);
         plays.put("HighwayBuilder lays its floor ahead of you", this::highwayBuilder);
+        plays.put("HighwayBuilder climbs and levels out and drops as its two keys tilt it", this::highwaySlope);
+        plays.put("HighwayBuilder stops once you are down to the pickaxes it saves", this::highwayTools);
         plays.put("InfinityMiner walks to its ore and mines it", this::infinityMiner);
         plays.put("Salvage mines a block that nature never made", this::salvage);
         plays.put("AxolotlHunter tells of a blue axolotl and scoops it up", this::axolotlHunter);
@@ -182,10 +193,7 @@ public final class BuildersSuite implements Suite {
     private void highwayBuilder(Rig rig) {
         rig.world().fill(home.offset(-2, -1, -4), home.offset(2, -1, -3), "air");
         Props.hold(rig, 0, "obsidian " + STACK);
-        // It stops for want of tools long before the last one breaks.
-        for (int spare = 1; spare <= SPARE_PICKAXES; spare++) {
-            rig.world().hotbar(spare, PICKAXE);
-        }
+        rig.world().hotbar(1, PICKAXE);
         rig.controls().look(NORTH, 0);
         rig.ticks(SEEN_TICKS);
         rig.client().enable("HighwayBuilder");
@@ -196,6 +204,77 @@ public final class BuildersSuite implements Suite {
         } finally {
             rig.client().disable("HighwayBuilder");
         }
+    }
+
+    private void highwayTools(Rig rig) {
+        Props.hold(rig, 0, "obsidian " + STACK);
+        rig.world().hotbar(1, PICKAXE);
+        rig.client().set("HighwayBuilder", "Save pickaxes", "1");
+        rig.controls().look(NORTH, 0);
+        rig.ticks(SEEN_TICKS);
+        int said = rig.client().chatMark();
+        rig.client().enable("HighwayBuilder");
+        try {
+            Props.await(rig, "HighwayBuilder to switch itself off", WORK_TICKS,
+                () -> !rig.client().isOn("HighwayBuilder"));
+            rig.expect(rig.client().saidSince(said).stream().anyMatch(line -> line.contains("out of pickaxes")),
+                "HighwayBuilder went off and never said it was for want of pickaxes");
+        } finally {
+            rig.client().disable("HighwayBuilder");
+        }
+    }
+
+    // The two keys tilt the highway like a lever. A bend only takes hold past what is already
+    // built and the stairs go on until then. A second press of the same key in that time used
+    // to undo the first.
+    private void highwaySlope(Rig rig) {
+        World world = rig.world();
+        for (int slot = 0; slot < 6; slot++) {
+            world.hotbar(slot, slot == 1 ? PICKAXE : "obsidian " + STACK);
+        }
+        rig.client().set("HighwayBuilder", "Width", "1");
+        rig.client().set("HighwayBuilder", "Sides", "open");
+        rig.client().set("HighwayBuilder", "Up key", UP_KEY_NAME);
+        rig.client().set("HighwayBuilder", "Down key", DOWN_KEY_NAME);
+        rig.controls().look(NORTH, 0);
+        rig.ticks(SEEN_TICKS);
+        rig.client().enable("HighwayBuilder");
+        try {
+            rig.controls().press(UP_KEY);
+            rig.until("the highway to climb three blocks", SLOPE_TICKS,
+                mc -> mc.player.onGround() && mc.player.getY() >= home.getY() + CLIMBED);
+            rig.controls().press(UP_KEY);
+            rig.until("the highway to climb on after a second press of the Up key", SLOPE_TICKS,
+                mc -> mc.player.onGround() && mc.player.getY() >= home.getY() + CLIMBED + PAST_BEND);
+            rig.controls().press(DOWN_KEY);
+            double top = levelled(rig, "the climb");
+            rig.controls().press(DOWN_KEY);
+            rig.until("the highway to drop three blocks", SLOPE_TICKS,
+                mc -> mc.player.onGround() && mc.player.getY() <= top - CLIMBED);
+            rig.controls().press(UP_KEY);
+            double bottom = levelled(rig, "the drop");
+            rig.note(String.format(Locale.ROOT, "The highway climbed from %d to %.0f and levelled out and dropped"
+                + " to %.0f and levelled out again", home.getY(), top, bottom));
+        } finally {
+            rig.client().disable("HighwayBuilder");
+            world.attempt("fill " + World.at(home.offset(-2, 0, -SLOPE_RUN)) + " "
+                + World.at(home.offset(2, SLOPE_RISE, -1)) + " air");
+        }
+    }
+
+    // The walk goes on past the bend that is due and then a little further. The floor may not
+    // change over that last part.
+    private static double levelled(Rig rig, String slope) {
+        double from = rig.ask(mc -> mc.player.getZ());
+        rig.until("the walk to pass the end of " + slope, SLOPE_TICKS,
+            mc -> mc.player.onGround() && mc.player.getZ() <= from - PAST_BEND);
+        double bent = rig.ask(mc -> mc.player.getY());
+        rig.until("the walk to go on along the level after " + slope, SLOPE_TICKS,
+            mc -> mc.player.onGround() && mc.player.getZ() <= from - PAST_BEND - LEVEL_RUN);
+        double level = rig.ask(mc -> mc.player.getY());
+        rig.expect(bent == level, "The floor went from " + bent + " to " + level + " after " + slope
+            + " was told to level out");
+        return level;
     }
 
     private void infinityMiner(Rig rig) {

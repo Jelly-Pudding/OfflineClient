@@ -5,14 +5,11 @@ import com.jellypudding.offlineclient.config.ConfigManager;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Rig;
-import com.jellypudding.offlineclient.rig.core.RigClock;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
 import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.duo.Duo;
-import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.jellypudding.offlineclient.rig.suite.Tweaks.Tweak;
 import com.jellypudding.offlineclient.setting.Setting;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,19 +25,14 @@ import java.util.Set;
 public final class SettingsSuite implements Suite {
 
     private static final String NAME = "Settings";
-    private static final WorldCreationUiState.SelectedGameMode CREATIVE =
-        WorldCreationUiState.SelectedGameMode.CREATIVE;
     private static final String SURVIVAL = "survival";
     private static final String ALONE = "single player";
     private static final String SERVED = "server";
     private static final String ROUND_TRIP = "every setting survives a save and a load";
     // Modules whose work it is to leave the world. Leaving is no fault of theirs.
     private static final Set<String> LEAVERS = Set.of("AutoLog");
-    private static final float HURRY = 5;
     private static final int HELD_TICKS = 2;
     private static final int SERVED_TICKS = 4;
-    private static final int SMALL_WIDTH = 480;
-    private static final int SMALL_HEIGHT = 270;
     private static final int MOST_TOLD = 6;
 
     @Override
@@ -54,12 +46,12 @@ public final class SettingsSuite implements Suite {
         List<Case> alone = cases(rig, modules, ALONE, null);
         boolean roundTrip = rig.wants(NAME, ROUND_TRIP);
         if (!alone.isEmpty() || roundTrip) {
-            inSinglePlayer(rig, alone, roundTrip ? modules : null);
+            Blanket.unwatched(rig, stage -> inSinglePlayer(rig, stage, alone, roundTrip ? modules : null));
         }
         Duo[] server = new Duo[1];
         List<Case> served = cases(rig, modules, SERVED, server);
         if (!served.isEmpty()) {
-            onServer(rig, served, server);
+            Blanket.onServer(rig, NAME, served, server);
         }
     }
 
@@ -82,53 +74,16 @@ public final class SettingsSuite implements Suite {
         return cases;
     }
 
-    private static void inSinglePlayer(Rig rig, List<Case> cases, List<Module> roundTrip) {
-        int[] size = rig.ask(mc -> new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()});
-        rig.openWorld(CREATIVE);
-        // Nothing here is looked at. A small frame keeps the load on the machine low.
-        rig.frames().drawAt(SMALL_WIDTH, SMALL_HEIGHT);
-        rig.local().hurry(HURRY);
-        Stage stage = new Stage(rig);
-        try {
-            for (Case each : cases) {
-                if (!stage.worldStands()) {
-                    stage.reopen(CREATIVE);
-                    rig.local().hurry(HURRY);
-                }
-                stage.reset(true);
-                rig.world().gameMode(SURVIVAL);
-                rig.run(NAME, each);
-            }
-            if (roundTrip != null) {
-                if (!stage.worldStands()) {
-                    stage.reopen(CREATIVE);
-                }
-                stage.reset(false);
-                rig.run(NAME, Case.of(ROUND_TRIP, each -> roundTrip(each, roundTrip)));
-            }
-        } finally {
-            RigClock.set(RigClock.NORMAL);
-            rig.frames().drawAt(size[0], size[1]);
-            rig.closeWorld();
+    // A sweep may leave the game mode changed. Every case starts in survival.
+    private static void inSinglePlayer(Rig rig, Stage stage, List<Case> cases, List<Module> roundTrip) {
+        for (Case each : cases) {
+            stage.reset(true);
+            rig.world().gameMode(SURVIVAL);
+            Blanket.run(rig, NAME, stage, each, SURVIVAL);
         }
-    }
-
-    private static void onServer(Rig rig, List<Case> cases, Duo[] server) {
-        Duo duo = Duo.open(rig, PaperServer.Setup.plain());
-        server[0] = duo;
-        try {
-            Stage stage = new Stage(rig);
-            for (Case each : cases) {
-                if (!stage.worldStands()) {
-                    duo.rejoin();
-                }
-                stage.reset(true);
-                duo.partnerHome();
-                duo.server().resetTallies();
-                rig.run(NAME, each);
-            }
-        } finally {
-            duo.close();
+        if (roundTrip != null) {
+            stage.reset(false);
+            rig.run(NAME, Case.of(ROUND_TRIP, each -> roundTrip(each, roundTrip)));
         }
     }
 

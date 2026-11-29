@@ -2,18 +2,18 @@ package com.jellypudding.offlineclient;
 
 import com.jellypudding.offlineclient.command.CommandManager;
 import com.jellypudding.offlineclient.config.ConfigManager;
-import com.jellypudding.offlineclient.util.ChatUtil;
-import com.jellypudding.offlineclient.modules.misc.ClickGuiModule;
 import com.jellypudding.offlineclient.config.MacroStore;
 import com.jellypudding.offlineclient.event.EventBus;
 import com.jellypudding.offlineclient.event.Subscribe;
 import com.jellypudding.offlineclient.event.events.ClientTickEvent;
 import com.jellypudding.offlineclient.friend.FriendManager;
 import com.jellypudding.offlineclient.module.ModuleManager;
+import com.jellypudding.offlineclient.modules.misc.ClickGuiModule;
 import com.jellypudding.offlineclient.util.AntiCheatGuess;
 import com.jellypudding.offlineclient.util.BookPace;
 import com.jellypudding.offlineclient.util.BreakSlots;
 import com.jellypudding.offlineclient.util.ChatPace;
+import com.jellypudding.offlineclient.util.ChatUtil;
 import com.jellypudding.offlineclient.util.EnderChest;
 import com.jellypudding.offlineclient.util.HitsTaken;
 import com.jellypudding.offlineclient.util.Hop;
@@ -29,8 +29,8 @@ import com.jellypudding.offlineclient.util.PullBacks;
 import com.jellypudding.offlineclient.util.Ridden;
 import com.jellypudding.offlineclient.util.RotationManager;
 import com.jellypudding.offlineclient.util.SpawnBed;
-import com.jellypudding.offlineclient.util.Totems;
 import com.jellypudding.offlineclient.util.TickRate;
+import com.jellypudding.offlineclient.util.Totems;
 import com.jellypudding.offlineclient.util.UseBudget;
 import com.jellypudding.offlineclient.util.UseClick;
 import net.minecraft.client.Minecraft;
@@ -41,7 +41,7 @@ public enum OfflineClient {
     INSTANCE;
 
     public static final String NAME = "OfflineClient";
-    public static final String VERSION = "0.18.0";
+    public static final String VERSION = "0.19.0";
     public static final String SERVER_NAME = "minecraftoffline.net";
 
     // Read again in init. A class that loads before the game is built would keep a null.

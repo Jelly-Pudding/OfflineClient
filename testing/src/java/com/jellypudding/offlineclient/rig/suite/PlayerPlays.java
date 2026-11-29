@@ -11,6 +11,7 @@ import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.jellypudding.offlineclient.rig.duo.Partner;
 import com.jellypudding.offlineclient.setting.ActionSetting;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.core.BlockPos;
@@ -71,6 +72,7 @@ final class PlayerPlays {
     private static final int TAB = InputConstants.KEY_TAB;
     private static final int BACK_TICKS = 400;
     private static final Pattern NUMBER = Pattern.compile("\\d{1,4}");
+    private static final Pattern WALK_LINE = Pattern.compile("I just walked [1-9][0-9]* blocks");
 
     private static final String SWORD = "diamond_sword";
     private static final String HITS = "hits";
@@ -95,6 +97,11 @@ final class PlayerPlays {
     private static final List<String> CRIT_MODES = List.of("packet", "subtle", "mini_jump", "full_jump");
     private static final BlockPos QUARRY_FROM = new BlockPos(-1, -60, 2);
     private static final BlockPos QUARRY_TO = new BlockPos(1, -59, 3);
+    // The bottom row of the quarry nearest the player.
+    private static final BlockPos ROW_TO = new BlockPos(1, -60, 2);
+    private static final int ROW = 3;
+    // Seconds. The row has gone long before.
+    private static final int TOLD_AFTER = 5;
     private static final String STURDY_HUSK = "{NoAI:1b,PersistenceRequired:1b,IsBaby:0b,Health:200f,"
         + "attributes:[{id:\"minecraft:max_health\",base:200}]}";
     // A diamond sword takes seven with the cooldown full.
@@ -142,6 +149,8 @@ final class PlayerPlays {
         plays.put("MessageAura whispers to a player who comes into view", PlayerPlays::messageAura);
         plays.put("MassTPA asks every player for a teleport", PlayerPlays::massTpa);
         plays.put("Spam sends its line to the server", PlayerPlays::spam);
+        plays.put("Announcer tells the server how far you walked", PlayerPlays::announcer);
+        plays.put("Announcer counts every block Nuker mined", PlayerPlays::announcerMined);
         plays.put("AntiSpam stacks a line another player repeats", PlayerPlays::antiSpam);
         plays.put("SecretChat is read by a player with the key and not by the server", PlayerPlays::secretChat);
         plays.put("ChatAlerts shows a toast when another player writes your name", PlayerPlays::chatAlerts);
@@ -517,6 +526,37 @@ final class PlayerPlays {
         rig.expect(("/tpa " + Partner.NAME).equals(typed), "No request went to the other player");
     }
 
+    private static void announcer(Rig rig, Duo duo) {
+        rig.client().set("Announcer", "Interval", "1");
+        int mark = duo.server().logMark();
+        rig.client().enable("Announcer");
+        rig.controls().hold(FORWARD);
+        String said = duo.server().heard("chat " + rig.world().player(), mark, SPAM_TICKS);
+        rig.controls().release(FORWARD);
+        rig.client().disable("Announcer");
+        rig.expect(said != null && WALK_LINE.matcher(said).matches(), "Announcer said " + said + " after a walk");
+    }
+
+    // At its Instant speed Nuker breaks a whole row in one tick with packets a hand never
+    // sends. Each block counts all the same. A slime block breaks at a touch.
+    private static void announcerMined(Rig rig, Duo duo) {
+        World world = rig.world();
+        world.refill(QUARRY_FROM, ROW_TO, "slime_block");
+        rig.client().set("Nuker", "Flat", "on");
+        rig.client().set("Nuker", "Speed", "instant");
+        rig.client().set("Announcer", "Walking", "off");
+        rig.client().set("Announcer", "Interval", Integer.toString(TOLD_AFTER));
+        int mark = duo.server().logMark();
+        rig.client().enable("Announcer");
+        rig.client().enable("Nuker");
+        String said = duo.server().heard("chat " + world.player(), mark,
+            (TOLD_AFTER + 2) * SharedConstants.TICKS_PER_SECOND);
+        rig.client().disable("Nuker");
+        rig.client().disable("Announcer");
+        rig.expect(("I just mined " + ROW + " blocks").equals(said), "Announcer said " + said + " after Nuker broke "
+            + ROW + " blocks");
+    }
+
     private static void spam(Rig rig, Duo duo) {
         String line = rig.client().valueOf("Spam", "Line 1");
         int mark = duo.server().logMark();
@@ -774,7 +814,7 @@ final class PlayerPlays {
         duo.partner().ask("leave");
         rig.ticks(SETTLE_TICKS);
         // The server says in chat who left and that line names the player as well.
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+        rig.client().clearChat();
         rig.ticks(2);
         boolean marked;
         try {
@@ -842,7 +882,7 @@ final class PlayerPlays {
     private static boolean toasted(Rig rig, Duo duo, String words) {
         duo.partner().ask("chat", words);
         rig.ticks(SETTLE_TICKS);
-        rig.act(mc -> mc.gui.hud.getChat().clearMessages(true));
+        rig.client().clearChat();
         rig.ticks(2);
         return rig.frames().capture("toast " + words).shows(words);
     }

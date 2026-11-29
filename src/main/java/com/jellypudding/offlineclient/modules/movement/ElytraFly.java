@@ -21,7 +21,6 @@ import com.jellypudding.offlineclient.util.Lagback;
 import com.jellypudding.offlineclient.util.LoadedChunks;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.MovementUtil;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -411,6 +410,29 @@ public final class ElytraFly extends Module {
             bounce.idle();
             return;
         }
+        prepare();
+        if (keptDown()) {
+            letGo();
+            return;
+        }
+        if (mode.is(Mode.BOUNCE)) {
+            if (bounce.tick(steered(), lately(stillTick))) {
+                opening = true;
+            }
+            return;
+        }
+        if (takeOffWindow > 0) {
+            takeOffWindow--;
+        }
+        if (mc.player.isFallFlying()) {
+            takeOffWindow = 0;
+            glideTick();
+        } else {
+            takeOffTick();
+        }
+    }
+
+    private void prepare() {
         if (lagback.happened()) {
             ramp = 0;
             bounce.pulledBack(mode.is(Mode.BOUNCE));
@@ -425,34 +447,22 @@ public final class ElytraFly extends Module {
             rocketTimer--;
         }
         wearElytra();
+    }
+
+    // Water and an elytra that is nearly broken both keep the module out of this tick.
+    private boolean keptDown() {
         if (stopInWater.isOn() && (mc.player.isInWater() || mc.player.isUnderWater())) {
             shut = Shut.LANDED;
             ramp = 0;
-            letGo();
-            return;
+            return true;
         }
         if (replaceElytra.isOn()) {
             replaceWornElytra();
         }
-        if (durabilityGuard.isOn() && checkDurability()) {
-            letGo();
-            return;
-        }
-        if (mode.is(Mode.BOUNCE)) {
-            if (bounce.tick(steered(), lately(stillTick))) {
-                opening = true;
-            }
-            return;
-        }
+        return durabilityGuard.isOn() && checkDurability();
+    }
 
-        if (takeOffWindow > 0) {
-            takeOffWindow--;
-        }
-        if (!mc.player.isFallFlying()) {
-            takeOffTick();
-            return;
-        }
-        takeOffWindow = 0;
+    private void glideTick() {
         pilotTick();
         if (sneakDrops()) {
             glide.close();
@@ -461,13 +471,11 @@ public final class ElytraFly extends Module {
         }
         // A glide found shut on a later tick was shut by the game.
         shut = Shut.CANCELLED;
-
         switch (mode.getValue()) {
             case CRUISE -> cruiseTick();
             case PACKET -> packetTick();
             default -> controlTick();
         }
-
         if (chunkGuard.isOn() && aheadIsUnloaded()) {
             brakeForChunks();
         }

@@ -8,10 +8,12 @@ import com.jellypudding.offlineclient.modules.misc.Conceal;
 import com.jellypudding.offlineclient.modules.misc.HudModule;
 import com.jellypudding.offlineclient.modules.render.Blur;
 import com.jellypudding.offlineclient.modules.render.ClearView;
+import com.jellypudding.offlineclient.modules.render.Crosshair;
 import com.jellypudding.offlineclient.modules.render.ItemHighlight;
 import com.jellypudding.offlineclient.util.Modules;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -255,6 +257,19 @@ public class HudMixin {
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void onCrosshair(CallbackInfo ci) {
         offlineclient$skip(ci, ClearView::blocksCrosshair);
+    }
+
+    // The first sprite is the crosshair itself and the attack indicator under it comes after.
+    @WrapOperation(method = "extractCrosshair", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private void onCrosshairSprite(GuiGraphicsExtractor context, RenderPipeline pipeline, Identifier sprite, int x,
+                                   int y, int width, int height, Operation<Void> original) {
+        Crosshair crosshair = Conceal.hides(Conceal.Part.OVERLAY) ? null : Modules.active(Crosshair.class);
+        if (crosshair == null) {
+            original.call(context, pipeline, sprite, x, y, width, height);
+        } else {
+            crosshair.draw(context);
+        }
     }
 
     @Unique

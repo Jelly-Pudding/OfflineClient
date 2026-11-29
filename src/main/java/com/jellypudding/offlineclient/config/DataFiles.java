@@ -1,11 +1,10 @@
 package com.jellypudding.offlineclient.config;
 
-import com.jellypudding.offlineclient.OfflineClient;
-
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.jellypudding.offlineclient.OfflineClient;
 
 import java.io.IOException;
 import java.io.InputStream;

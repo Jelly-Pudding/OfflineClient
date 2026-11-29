@@ -245,6 +245,11 @@ public final class Nametags extends Module {
         return isEnabled() && distance <= range.getValue() && wanted(entity) ? factor(distance) : 0;
     }
 
+    // The game's own tag and the name Tracers writes give way to a tag.
+    public boolean tags(Entity entity, float partialTicks) {
+        return tagScale(entity, WorldToScreen.cameraPos().distanceTo(entity.getPosition(partialTicks))) > 0;
+    }
+
     private float factor(double distance) {
         return (float) (scale.getValue() * RenderUtil.labelShrink(distance));
     }

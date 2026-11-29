@@ -1,14 +1,14 @@
 package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.OfflineClient;
+import com.jellypudding.offlineclient.event.events.ChatSendEvent;
+import com.jellypudding.offlineclient.gui.ChatScrollBar;
 import com.jellypudding.offlineclient.gui.GuiTheme;
+import com.jellypudding.offlineclient.modules.misc.BetterChat;
+import com.jellypudding.offlineclient.modules.render.Blur;
 import com.jellypudding.offlineclient.util.ChatPace;
 import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.Modules;
-import com.jellypudding.offlineclient.modules.misc.BetterChat;
-import com.jellypudding.offlineclient.modules.render.Blur;
-import com.jellypudding.offlineclient.event.events.ChatSendEvent;
-import com.jellypudding.offlineclient.gui.ChatScrollBar;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;

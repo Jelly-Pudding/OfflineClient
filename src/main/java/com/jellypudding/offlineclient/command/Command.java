@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
@@ -138,12 +139,31 @@ public abstract class Command {
             .removeIf(line -> line.startsWith(prefix) && line.contains(secret)));
     }
 
-    protected static void forget(ServerStore<?> store, String key, String noun) {
-        if (store.remove(key)) {
+    // The words are a subcommand and at most the key of what to forget. The key of where the
+    // player is stands in for one left out. It is null where they are nowhere.
+    protected void forget(String[] args, ServerStore<?> store, String here, String keyWord, String noun) {
+        String typed = name + " " + args[0].toLowerCase(Locale.ROOT) + " ";
+        if (args.length > 2) {
+            usage(typed + "[" + keyWord + "]");
+            return;
+        }
+        String key = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : here;
+        if (key == null) {
+            usage(typed + "<" + keyWord + ">");
+        } else if (store.remove(key)) {
             ChatUtil.message("§7Forgot the " + noun + " for §b" + key + "§7.");
         } else {
             ChatUtil.error("No " + noun + " is saved for " + key + ".");
         }
+    }
+
+    protected static void listKeys(ServerStore<?> store, String nouns) {
+        List<String> keys = store.servers();
+        if (keys.isEmpty()) {
+            ChatUtil.message("§7No " + nouns + " are saved.");
+            return;
+        }
+        ChatUtil.message("§3" + ChatUtil.capitalised(nouns) + " saved for §b" + String.join("§7 §b", keys));
     }
 
     protected Module module(String name) {

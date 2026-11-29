@@ -464,7 +464,7 @@ public final class Staircase extends Module {
             stopWalking();
         }
         // A change of slot would cut a meal short. The stairs wait on the step until it is down.
-        waiting = mc.player.onGround() && Hands.slotsTaken();
+        waiting = mc.player.onGround() && Hands.slotsTakenOrEating();
         if (waiting) {
             standStill();
             return;
@@ -622,7 +622,7 @@ public final class Staircase extends Module {
             delayLeft--;
             return;
         }
-        if (movement.is(Movement.MANUAL) && !held.forward() && !held.back() || Hands.slotsTaken()) {
+        if (movement.is(Movement.MANUAL) && !held.forward() && !held.back() || Hands.slotsTakenOrEating()) {
             return;
         }
         step(held.jump());
@@ -928,7 +928,8 @@ public final class Staircase extends Module {
     private void askAgain() {
         long now = System.currentTimeMillis();
         if (placements.longestWait() < ANSWER_MILLIS || now - lastSettleAt < ANSWER_MILLIS
-            || standingOn == null || !mc.player.blockPosition().equals(standingOn.above()) || Hands.slotsTaken()) {
+            || standingOn == null || !mc.player.blockPosition().equals(standingOn.above())
+            || Hands.slotsTakenOrEating()) {
             return;
         }
         int slot = stepSlot(standingOn.above());

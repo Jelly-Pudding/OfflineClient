@@ -52,7 +52,8 @@ public final class SeedCommand extends Command {
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "set" -> set(args);
-            case "remove" -> remove(args);
+            case "remove" -> forget(args, ServerStore.seeds(),
+                ServerInfo.address() == null ? null : ServerInfo.key(), "server", "seed");
             case "list" -> list();
             case BEDROCK -> bedrock(args);
             default -> usage();
@@ -76,20 +77,6 @@ public final class SeedCommand extends Command {
         }
         ServerStore.seeds().set(ServerInfo.key(), seed.getAsLong());
         ChatUtil.message("§7Saved seed §b" + seed.getAsLong() + "§7 for §b" + ServerInfo.address() + "§7.");
-    }
-
-    private void remove(String[] args) {
-        if (args.length > 2) {
-            usage("seed remove [server]");
-            return;
-        }
-        String server = args.length == 2 ? args[1].toLowerCase(Locale.ROOT)
-            : ServerInfo.address() == null ? null : ServerInfo.key();
-        if (server == null) {
-            usage("seed remove <server>");
-            return;
-        }
-        forget(ServerStore.seeds(), server, "seed");
     }
 
     private static void list() {

@@ -2,6 +2,7 @@ package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.modules.combat.AimAssist;
 import com.jellypudding.offlineclient.modules.movement.ElytraFly;
+import com.jellypudding.offlineclient.modules.render.AspectRatio;
 import com.jellypudding.offlineclient.modules.render.CameraTweaks;
 import com.jellypudding.offlineclient.modules.render.FreeLook;
 import com.jellypudding.offlineclient.modules.render.Freecam;
@@ -109,6 +110,20 @@ public abstract class CameraMixin {
         index = 1)
     private float onSpeedFovScale(float scale) {
         return offlineclient$fovScale(scale);
+    }
+
+    // The matrix of the world only ever divides the width by the height.
+    @ModifyVariable(method = "setupPerspective(FFFFF)V", at = @At("HEAD"), argsOnly = true, ordinal = 3)
+    private float onPerspectiveWidth(float width, float zNear, float zFar, float fov, float sameWidth, float height) {
+        return AspectRatio.widthFor(width, height);
+    }
+
+    // What lies outside this view is never drawn. It has to be as wide as the picture.
+    @ModifyArg(method = "createProjectionMatrixForCulling()Lorg/joml/Matrix4f;",
+        at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;", remap = false),
+        index = 1)
+    private float onCullingRatio(float ratio) {
+        return AspectRatio.of(ratio);
     }
 
     @ModifyArg(method = "modifyFovBasedOnDeathOrFluid(FF)F",

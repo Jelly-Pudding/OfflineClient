@@ -10,6 +10,7 @@ import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.RegistryListSetting;
+import com.jellypudding.offlineclient.util.AimPoint;
 import com.jellypudding.offlineclient.util.AttackTimer;
 import com.jellypudding.offlineclient.util.BlockMiner;
 import com.jellypudding.offlineclient.util.BlockUtil;
@@ -125,6 +126,8 @@ public final class KillAura extends Module implements Targeting {
         .describe(Rotate.ON_HIT, "A look packet only on the tick a hit goes out.")
         .describe(Rotate.ALWAYS, "Look packets follow the target the whole time. Your view stays put.")
         .describe(Rotate.CAMERA, "Turns your real view and only hits once the crosshair rests on the target.");
+    private final EnumSetting<AimPoint> aimAt = AimPoint.setting(AimPoint.CENTRE)
+        .under(rotate, Rotate.ON_HIT, Rotate.ALWAYS, Rotate.CAMERA);
     private final NumberSetting rotateSpeed = new NumberSetting("Rotate speed",
         "How many degrees the turn may cover in one tick.", 45, 5, 180, 5, " degrees")
         .min(1).max(180)
@@ -179,7 +182,7 @@ public final class KillAura extends Module implements Targeting {
         addSettings(hostile, hostileAges, slimes, shulkers, zombieVillagers, passive, passiveAges,
             waterMobs, bats, villagers, golems, allays);
         addSettings(filter.mobRows());
-        addSettings(extraMobs, ignoredMobs, filter.invisibleRow(), priority, maxTargets, rotate,
+        addSettings(extraMobs, ignoredMobs, filter.invisibleRow(), priority, maxTargets, rotate, aimAt,
             rotateSpeed);
         addSettings(timer.settings());
         addSettings(autoWeapon, weaponFromInventory, weaponSwapBack, shields, onlyWithWeapon);
@@ -300,8 +303,8 @@ public final class KillAura extends Module implements Targeting {
         timer.strike(targets, swing.getValue());
     }
 
-    private static Vec3 aimPoint(Entity target) {
-        return target.getBoundingBox().getCenter();
+    private Vec3 aimPoint(Entity target) {
+        return aimAt.getValue().on(target.getBoundingBox(), mc.player.getEyePosition());
     }
 
     private void turnCamera(Entity target) {

@@ -22,11 +22,11 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// The cases of the Movement suite played again on a server that runs an anti cheat. Each anti
-// cheat named in the local settings gets a server of its own. No case says a module must get past
-// one. A move the anti cheat stops is written down and a kick is too. What fails a case is a
-// plain walk that gets set back or a game that ends up standing somewhere the server does not
-// have it or a fault in the log. The table of the run lands in guard.txt.
+// The cases of the Movement suite and the Combat suite played again on a server that runs an
+// anti cheat. Each anti cheat named in the local settings gets a server of its own. No case says
+// a module must get past one. What the anti cheat stops is written down and a kick is too. What
+// fails a case is a plain walk that gets set back or a game that ends up standing somewhere the
+// server does not have it or a fault in the log. The table of the run lands in guard.txt.
 public final class GuardSuite implements Suite {
 
     private static final String NAME = "Guard";
@@ -73,12 +73,14 @@ public final class GuardSuite implements Suite {
     // Plays every case on a server that runs the one anti cheat. Null stands for none being
     // named and only says why the cases are left out.
     private void under(Rig rig, String guard) {
-        MovementSuite moves = new MovementSuite();
+        List<Guarded> replayed = List.of(new MovementSuite(), new CombatSuite());
         String where = guard == null ? "" : UNDER + guard;
         List<Case> cases = new ArrayList<>();
         cases.add(Case.of(PLAIN + where, each -> plainMoves(each, PLAIN + where)));
-        moves.servedPlays().forEach(
-            (name, play) -> cases.add(Case.of(name + where, each -> trial(each, name + where, play))));
+        for (Guarded suite : replayed) {
+            suite.servedPlays().forEach(
+                (name, play) -> cases.add(Case.of(name + where, each -> trial(each, name + where, play))));
+        }
         List<Case> wanted = rig.wanted(NAME, cases);
         if (wanted.isEmpty()) {
             return;
@@ -89,7 +91,7 @@ public final class GuardSuite implements Suite {
             return;
         }
         rows.add("");
-        rows.add("What " + guard + " made of each move");
+        rows.add("What " + guard + " made of each case");
         rows.add("");
         duo = Duo.alone(rig, PaperServer.Setup.with(guard));
         try {
@@ -98,7 +100,7 @@ public final class GuardSuite implements Suite {
                     + "server.log in the result folder");
             }
             Stage ground = new Stage(rig);
-            moves.standOn(ground.home());
+            replayed.forEach(suite -> suite.standOn(ground.home()));
             for (Case each : wanted) {
                 if (!ground.worldStands()) {
                     duo.rejoin();
@@ -140,7 +142,7 @@ public final class GuardSuite implements Suite {
         rig.expect(checks.isEmpty(), "The anti cheat flagged plain moves for " + checks);
     }
 
-    // One case of the Movement suite. What it expects of the module may fail here and that is
+    // One case of another suite. What it expects of the module may fail here and that is
     // written down. The module goes off and the game gets a moment to come to rest.
     private void trial(Rig rig, String name, Case.Body play) throws Exception {
         int mark = duo.server().logMark();
@@ -159,12 +161,13 @@ public final class GuardSuite implements Suite {
         }
         Set<String> checks = checks(rig, mark);
         boolean kicked = rig.ask(mc -> mc.player == null || mc.level == null);
+        // A module that got the player kicked would get the next join kicked as well.
+        rig.client().restoreDefaults();
         if (kicked) {
             rows.add(row(name, 0, checks, "kicked. " + outcome));
             rig.note("The server kicked the player");
             return;
         }
-        rig.client().restoreDefaults();
         comeToRest(rig);
         int setBack = duo.setBacks(moved);
         rows.add(row(name, setBack, checks, outcome));
