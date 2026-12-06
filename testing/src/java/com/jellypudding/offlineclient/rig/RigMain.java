@@ -12,6 +12,7 @@ import com.jellypudding.offlineclient.rig.suite.CombatSuite;
 import com.jellypudding.offlineclient.rig.suite.GotoSuite;
 import com.jellypudding.offlineclient.rig.suite.GuardSuite;
 import com.jellypudding.offlineclient.rig.suite.HuntingSuite;
+import com.jellypudding.offlineclient.rig.suite.KeysSuite;
 import com.jellypudding.offlineclient.rig.suite.MiscSuite;
 import com.jellypudding.offlineclient.rig.suite.ModesSuite;
 import com.jellypudding.offlineclient.rig.suite.MovementSuite;
@@ -72,7 +73,7 @@ public final class RigMain implements FabricClientGameTest {
 
     private static List<Suite> suites() {
         return List.of(new BootSuite(), new SmokeSuite(), new SettingsSuite(), new ScreensSuite(),
-            new ScenariosSuite(),
+            new KeysSuite(), new ScenariosSuite(),
             new MovementSuite(), new CombatSuite(), new WorldSuite(), new PlayerSuite(), new MiscSuite(),
             new StationsSuite(), new BuildersSuite(), new HuntingSuite(), new TogetherSuite(), new ModesSuite(),
             new RenderSuite(), new GotoSuite(),

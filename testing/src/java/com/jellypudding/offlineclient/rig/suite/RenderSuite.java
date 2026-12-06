@@ -59,6 +59,8 @@ public final class RenderSuite implements Suite {
     // The mobs of the case before die in a puff of smoke that hangs about for a few seconds.
     private static final int STILL_TICKS = 80;
     private static final int SHOWN_TICKS = 30;
+    // Half of them before a menu has been open and half after it shut.
+    private static final int BLUR_LOOKS = 12;
     private static final int STILL_GAP = 20;
     private static final int STILLS = 3;
     private static final float NORTH = 180;
@@ -183,6 +185,7 @@ public final class RenderSuite implements Suite {
         plays.put("NoRender draws one mob for a crowd in one block and writes its number over it", this::crowd);
         plays.put("Blur blurs the world behind the inventory", this::blur);
         plays.put("Blur keeps to one blur a frame behind every kind of screen", this::blurScreens);
+        plays.put("Blur leaves the world sharp once the menu is shut", this::blurGoes);
         plays.put("Every render module at once changes the picture and leaves it clean", this::allAtOnce);
         return plays;
     }
@@ -532,6 +535,7 @@ public final class RenderSuite implements Suite {
     private void blurScreens(Rig rig) {
         scene(rig);
         rig.client().disable("HUD");
+        rig.client().disable("Blur");
         rig.client().set("Blur", "Chat", ON);
         // The answer to that would stand sharp in both pictures.
         rig.client().clearChat();
@@ -557,6 +561,35 @@ public final class RenderSuite implements Suite {
         }
     }
 
+    // Blur is on from the first start. A frame of it left on the world would spoil the game
+    // for every player. Half the looks come before a menu was open and half after one shut. The
+    // blur has to show in between.
+    private void blurGoes(Rig rig) {
+        scene(rig);
+        rig.client().disable("HUD");
+        rig.client().disable("Blur");
+        rig.client().set("Blur", "Chat", ON);
+        rig.client().clearChat();
+        rig.ticks(STILL_TICKS);
+        int sharp = Pictures.edges(rig.frames().shot("Blur never on"));
+        rig.client().enable("Blur");
+        int least = sharp;
+        int behind = sharp;
+        for (int look = 0; look < BLUR_LOOKS; look++) {
+            if (look == BLUR_LOOKS / 2) {
+                show(rig, mc -> new ClickGuiScreen());
+                behind = edgesBehindChat(rig, "between the looks");
+                rig.ticks(SHOWN_TICKS);
+            }
+            least = Math.min(least, Pictures.edges(rig.frames().shot("Blur with no menu " + look)));
+            rig.ticks(1);
+        }
+        rig.note("The world showed " + sharp + " sharp edges with Blur off and " + behind + " behind the chat"
+            + " and never fewer than " + least + " in " + BLUR_LOOKS + " looks with Blur on and no menu open");
+        rig.expect(behind * 10 < sharp, "The world behind the chat stayed sharp");
+        rig.expect(least * 10 > sharp * 9, "The world was blurred with no menu open");
+    }
+
     private static void show(Rig rig, Function<Minecraft, Screen> screen) {
         rig.act(mc -> mc.gui.setScreen(screen.apply(mc)));
         rig.ticks(SHOWN_TICKS / 2);
@@ -578,6 +611,8 @@ public final class RenderSuite implements Suite {
     private void blur(Rig rig) {
         scene(rig);
         rig.client().disable("HUD");
+        rig.client().disable("Blur");
+        rig.client().set("Blur", "Inventories", ON);
         openInventory(rig);
         try {
             rig.ticks(STILL_TICKS);

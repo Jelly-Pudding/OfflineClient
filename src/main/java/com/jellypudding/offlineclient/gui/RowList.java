@@ -1,6 +1,6 @@
 package com.jellypudding.offlineclient.gui;
 
-import com.jellypudding.offlineclient.OfflineClient;
+import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.RenderUtil;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -84,10 +84,7 @@ final class RowList<T> {
         }
         context.disableScissor();
 
-        if (total > h) {
-            int trackX = ScrollBar.trackX(x, w);
-            scrollBar.render(context, trackX, top, h, total, ScrollBar.isOverTrack(mouseX, mouseY, trackX, top, h));
-        }
+        scrollBar.render(context, x, w, top, h, total, mouseX, mouseY);
     }
 
     private void renderRow(GuiGraphicsExtractor context, Font font, Row<T> row, int y, int rowW, boolean inView,
@@ -136,9 +133,7 @@ final class RowList<T> {
         if (!SettingWidget.isOver(mx, my, x, top, w, h)) {
             return false;
         }
-        int trackX = ScrollBar.trackX(x, w);
-        if (totalHeight() > h && ScrollBar.isOverTrack(mx, my, trackX, top, h)) {
-            scrollBar.beginDrag((int) my);
+        if (scrollBar.press(mx, my, x, w, top, h, totalHeight())) {
             return true;
         }
         for (Spot<T> spot : spots) {
@@ -157,7 +152,7 @@ final class RowList<T> {
 
     // Nothing scrolls whilst the thumb is held. The rows would slide out from under it.
     boolean scroll(double mx, double my, double scrollY) {
-        if (OfflineClient.MC.mouseHandler.isLeftPressed() || !SettingWidget.isOver(mx, my, x, top, w, h)) {
+        if (InputUtil.leftDown() || !SettingWidget.isOver(mx, my, x, top, w, h)) {
             return false;
         }
         scrollBar.scroll(ScrollBar.wheelDelta(scrollY, totalHeight(), h), totalHeight(), h);

@@ -29,6 +29,8 @@ public final class SettingWidget {
     private static final int PAD = GuiTheme.PAD;
 
     private static final int VALUE_BAND = GuiTheme.SETTING_HEIGHT - 5;
+    // A thin track keeps clear of the tails of the letters above it.
+    private static final int TRACK = 2;
     // The least space between a name and the value at the other end of its row.
     private static final int VALUE_GAP = 6;
     static final int INDENT = 10;
@@ -39,8 +41,17 @@ public final class SettingWidget {
     private static final int FOLD_ZONE = 8;
 
     private static final int COLOR_BARS = 3;
-    private static final int BAR_HEIGHT = 3;
-    private static final int BAR_PITCH = 5;
+    private static final int BAR_HEIGHT = 4;
+    private static final int BAR_PITCH = 7;
+    private static final int OPEN_MARGIN = 3;
+    private static final int HEX_HEIGHT = 12;
+    private static final String HEX_LABEL = "Hex";
+    private static final int OPTION_HEIGHT = 12;
+    private static final int OPTION_DOT = 3;
+    private static final int OPTION_INSET = 2;
+    private static final int OPTION_GAP = 5;
+    // No code is wider than six of the widest digit.
+    private static final String WIDEST_HEX = ColorSetting.HEX_MARK + "DDDDDD";
     private static final int HUE_CHANNEL = 0;
     private static final int SATURATION_CHANNEL = 1;
     private static final int BRIGHTNESS_CHANNEL = 2;
@@ -75,6 +86,7 @@ public final class SettingWidget {
     private static final String HEX_HELP =
         "Click to type the colour as a hex code such as " + ColorSetting.HEX_MARK + "33CCFF. The code can be"
             + " copied there and pasted into another colour.";
+    private static final String ELLIPSIS = "…";
 
     private SettingWidget() {
     }
@@ -98,6 +110,11 @@ public final class SettingWidget {
         void startListening(KeybindSetting setting);
 
         void openPicker(PickList<?> setting);
+
+        // One row at a time lies open and shows more than its line.
+        boolean isOpen(Setting<?> setting);
+
+        void toggleOpen(Setting<?> setting);
     }
 
     // A slider or colour bar keeps following the mouse even when it leaves the row.
@@ -211,9 +228,12 @@ public final class SettingWidget {
         }
     }
 
-    private static int rowHeight(Setting<?> setting) {
+    private static int rowHeight(Setting<?> setting, Host host) {
         return switch (setting) {
-            case ColorSetting ignored -> GuiTheme.SETTING_HEIGHT + (COLOR_BARS - 1) * BAR_PITCH;
+            case ColorSetting color when host.isOpen(color) ->
+                GuiTheme.SETTING_HEIGHT + COLOR_BARS * BAR_PITCH + HEX_HEIGHT + OPEN_MARGIN;
+            case EnumSetting<?> choice when host.isOpen(choice) ->
+                GuiTheme.SETTING_HEIGHT + choice.count() * OPTION_HEIGHT + OPEN_MARGIN;
             case RankSetting<?> rank -> GuiTheme.SETTING_HEIGHT + rank.size() * ENTRY_HEIGHT;
             case GridSetting grid -> GuiTheme.SETTING_HEIGHT + grid.size() * cellPitch(grid.size()) + GRID_MARGIN;
             default -> GuiTheme.SETTING_HEIGHT;
@@ -221,7 +241,8 @@ public final class SettingWidget {
     }
 
     private static boolean litInParts(Setting<?> setting) {
-        return setting instanceof RankSetting || setting instanceof GridSetting;
+        return setting instanceof RankSetting || setting instanceof GridSetting
+            || setting instanceof ColorSetting || setting instanceof EnumSetting;
     }
 
     private static int cellPitch(int size) {
@@ -257,12 +278,25 @@ public final class SettingWidget {
         return index >= 0 && index < rank.size() ? index : -1;
     }
 
-    private static String tooltipOf(Setting<?> setting, boolean overWay, double my, int y) {
+    private static int optionTop(int y, int index) {
+        return y + GuiTheme.SETTING_HEIGHT + index * OPTION_HEIGHT;
+    }
+
+    // Minus one over the name row.
+    private static int optionAt(EnumSetting<?> choice, double my, int y) {
+        int index = (int) Math.floor((my - optionTop(y, 0)) / OPTION_HEIGHT);
+        return index >= 0 && index < choice.count() ? index : -1;
+    }
+
+    private static String tooltipOf(Setting<?> setting, Host host, boolean overWay, double my, int y) {
         return switch (setting) {
             case KeybindSetting bind when overWay -> bind.isHold() ? HOLD_HELP : SWITCH_HELP;
             case KeybindSetting bind -> BindCapture.HELP + KeyUse.alsoUsedBy(bind.getValue(), bind);
             case RankSetting<?> rank when entryAt(rank, my, y) >= 0 -> RANK_HELP;
             case GridSetting ignored when my >= y + GuiTheme.SETTING_HEIGHT -> GRID_HELP;
+            case EnumSetting<?> choice when host.isOpen(choice) && optionAt(choice, my, y) >= 0 ->
+                choice.descriptionOf(optionAt(choice, my, y));
+            case ColorSetting color when host.isOpen(color) && overHex(my, y) -> HEX_HELP;
             default -> setting.getDescription();
         };
     }
@@ -294,25 +328,24 @@ public final class SettingWidget {
     }
 
     private static String numberText(Font font, NumberSetting n, int w) {
-        return shortIfTight(font, n.getName(), n.getValueString(), n.write(n.getValue()), w);
+        return shortIfTight(font, n.label(), n.getValueString(), n.write(n.getValue()), w);
     }
 
     private static int textTop(Setting<?> setting, int y) {
-        boolean banded = setting instanceof NumberSetting || setting instanceof ColorSetting;
-        return GuiTheme.textY(y, banded ? VALUE_BAND : GuiTheme.SETTING_HEIGHT);
+        return GuiTheme.textY(y, setting instanceof NumberSetting ? VALUE_BAND : GuiTheme.SETTING_HEIGHT);
     }
 
     private static void render(GuiGraphicsExtractor context, Font font, Setting<?> setting, boolean holdable,
                               int x, int y, int width, int mouseX, int mouseY,
                               boolean hoverAllowed, Host host) {
         int w = width;
-        int h = rowHeight(setting);
+        int h = rowHeight(setting, host);
         int ty = GuiTheme.textY(y, GuiTheme.SETTING_HEIGHT);
         int nameY = textTop(setting, y);
         boolean hovered = hoverAllowed && isOver(mouseX, mouseY, x, y, w, h);
         boolean overWay = hovered && holdable && overWayChip(font, (KeybindSetting) setting, host, mouseX, x, w);
         if (hovered) {
-            host.setTooltip(tooltipOf(setting, overWay, mouseY, y));
+            host.setTooltip(tooltipOf(setting, host, overWay, mouseY, y));
             int washed = litInParts(setting) ? GuiTheme.SETTING_HEIGHT : h;
             if (mouseY < y + washed) {
                 context.fill(x, y, x + w, y + washed, GuiTheme.HOVER_WASH);
@@ -323,13 +356,13 @@ public final class SettingWidget {
 
         switch (setting) {
             case BoolSetting b -> {
-                context.text(font, trimEnd(font, b.getName(), w - 2 * PAD - BOX - 4),
+                context.text(font, trimEnd(font, b.label(), w - 2 * PAD - BOX - 4),
                     x + PAD, ty, nameColor, false);
                 checkbox(context, x + w - PAD - BOX, y + (h - BOX) / 2, b.isOn());
             }
             case NumberSetting n -> {
                 int room = roomBeside(font, numberText(font, n, w), w);
-                context.text(font, trimEnd(font, n.getName(), room), x + PAD, nameY, nameColor, false);
+                context.text(font, trimEnd(font, n.label(), room), x + PAD, nameY, nameColor, false);
                 renderNumber(context, font, n, x, y, w, mouseX, mouseY, hoverAllowed, host);
             }
             case KeybindSetting k -> {
@@ -340,51 +373,38 @@ public final class SettingWidget {
                     chip(context, font, wayChipRight(font, label, x, w), y, way, false, overWay);
                     room -= chipWidth(font, way) + CHIP_GAP;
                 }
-                context.text(font, trimEnd(font, k.getName(), room), x + PAD, ty, nameColor, false);
+                context.text(font, trimEnd(font, k.label(), room), x + PAD, ty, nameColor, false);
                 chip(context, font, x + w - PAD, y, label, host.isBinding(k), true);
             }
-            case EnumSetting<?> e -> {
-                context.text(font, e.getName(), x + PAD, ty, nameColor, false);
-                String value = trimEnd(font, e.getValueString(), roomBeside(font, e.getName(), w));
-                context.text(font, value, x + w - PAD - font.width(value), ty,
-                    GuiTheme.accentText(), false);
-            }
+            case EnumSetting<?> e -> renderChoice(context, font, e, x, y, w, ty, nameColor, mouseX, mouseY,
+                hoverAllowed, host);
             case ColorSetting c -> {
-                int room = w - 2 * PAD - BOX - rainbowChipWidth(font) - 8;
-                boolean editing = host.isEditing(c);
-                boolean overSwatch = hovered && overSwatch(mouseX, mouseY, x, y, w);
-                if (editing) {
-                    host.getEditField().render(context, font, x + PAD, nameY, room, GuiTheme.accentText(), true);
-                } else {
-                    context.text(font, trimEnd(font, c.getName(), room), x + PAD, nameY, nameColor, false);
-                }
-                renderColor(context, font, c, x, y, w, editing || overSwatch);
-                if (overSwatch) {
-                    host.setTooltip(HEX_HELP);
-                }
+                context.text(font, trimEnd(font, c.label(), rainbowChipX(font, x, w) - 4 - x - PAD), x + PAD, ty,
+                    nameColor, false);
+                renderColor(context, font, c, x, y, w, hovered && overHex(mouseY, y), host);
             }
             case PickList<?> r -> {
                 String count = String.valueOf(r.size());
-                String value = shortIfTight(font, r.getName(), count + " chosen", count, w);
-                context.text(font, trimEnd(font, r.getName(), roomBeside(font, value, w)), x + PAD, ty, nameColor,
+                String value = shortIfTight(font, setting.label(), count + " chosen", count, w);
+                context.text(font, trimEnd(font, setting.label(), roomBeside(font, value, w)), x + PAD, ty, nameColor,
                     false);
                 context.text(font, value, x + w - PAD - font.width(value), ty,
                     GuiTheme.accentText(), false);
             }
             case TextSetting t -> renderText(context, font, t, x, y, w, nameColor, ty, host);
             case RankSetting<?> r -> {
-                context.text(font, trimEnd(font, r.getName(), w - 2 * PAD), x + PAD, ty, nameColor, false);
+                context.text(font, trimEnd(font, setting.label(), w - 2 * PAD), x + PAD, ty, nameColor, false);
                 renderRank(context, font, r, x, y, w, mouseX, mouseY, hoverAllowed);
             }
             case GridSetting g -> {
                 String size = g.size() + GuiTheme.CROSS + g.size();
-                context.text(font, trimEnd(font, g.getName(), roomBeside(font, size, w)),
+                context.text(font, trimEnd(font, g.label(), roomBeside(font, size, w)),
                     x + PAD, ty, nameColor, false);
                 context.text(font, size, x + w - PAD - font.width(size), ty, GuiTheme.accentText(), false);
                 renderGrid(context, g, x, y, w, mouseX, mouseY, hoverAllowed);
             }
             case ActionSetting a -> renderAction(context, font, a, x, w, ty, nameColor, hovered);
-            default -> context.text(font, setting.getName(), x + PAD, ty, nameColor, false);
+            default -> context.text(font, setting.label(), x + PAD, ty, nameColor, false);
         }
     }
 
@@ -423,7 +443,7 @@ public final class SettingWidget {
             context.text(font, trimEnd(font, result, room - TICK_ROOM), x + PAD + TICK_ROOM, ty,
                 ColorUtil.lerp(nameColor, GuiTheme.GREEN, strength), false);
         } else {
-            String label = armed ? "Click again to " + action.confirmWords() : action.getName();
+            String label = armed ? "Click again to " + action.confirmWords() : action.label();
             context.text(font, trimEnd(font, label, room), x + PAD, ty,
                 armed ? GuiTheme.RED_TEXT : nameColor, false);
         }
@@ -482,7 +502,7 @@ public final class SettingWidget {
         int valueX;
         int underlineX;
         if (editing) {
-            int room = Math.max(12, roomBeside(font, n.getName(), w));
+            int room = Math.max(12, roomBeside(font, n.label(), w));
             // A number being typed grows to the left. The caret stays put.
             int shown = Math.min(room, font.width(host.getEditField().get()));
             valueX = right - shown;
@@ -495,22 +515,58 @@ public final class SettingWidget {
             context.text(font, value, valueX, valueY, highlight, false);
             underlineX = valueX;
         }
-        context.fill(underlineX, y + VALUE_BAND - 1, right, y + VALUE_BAND,
-            editing || overValue ? GuiTheme.accentText() : GuiTheme.scrollThumb());
+        if (editing || overValue) {
+            context.fill(underlineX, y + VALUE_BAND - 1, right, y + VALUE_BAND, GuiTheme.accentText());
+        }
 
-        int barY = y + GuiTheme.SETTING_HEIGHT - 4;
+        int barY = y + GuiTheme.SETTING_HEIGHT - TRACK - 1;
         int barW = w - 2 * PAD;
-        RenderUtil.roundedRect(context, x + PAD, barY, x + PAD + barW, barY + 3, 1,
-            GuiTheme.bgRowHover());
+        context.fill(x + PAD, barY, x + PAD + barW, barY + TRACK, GuiTheme.scrollThumb());
         context.guiRenderState.up();
         int fill = (int) (barW * n.getSliderFraction());
         if (fill > 0) {
-            RenderUtil.roundedRect(context, x + PAD, barY, x + PAD + fill, barY + 3, 1,
-                GuiTheme.accent());
+            context.fill(x + PAD, barY, x + PAD + fill, barY + TRACK, GuiTheme.accent());
         }
         context.guiRenderState.up();
         int knob = Math.clamp(x + PAD + fill, x + PAD + 1, x + PAD + barW - 1);
-        context.fill(knob - 1, barY - 1, knob + 2, barY + 4, GuiTheme.accentText());
+        context.fill(knob - 1, barY - 1, knob + 2, barY + TRACK + 1, GuiTheme.accentText());
+    }
+
+    // The value and a mark that the row opens. An open row lists every choice below its name.
+    private static void renderChoice(GuiGraphicsExtractor context, Font font, EnumSetting<?> choice, int x, int y,
+                                     int w, int ty, int nameColor, int mouseX, int mouseY, boolean hoverAllowed,
+                                     Host host) {
+        boolean open = host.isOpen(choice);
+        int markX = x + w - PAD - RenderUtil.CHEVRON_WIDTH;
+        RenderUtil.chevron(context, markX, y + (GuiTheme.SETTING_HEIGHT - RenderUtil.CHEVRON_HEIGHT) / 2, !open,
+            GuiTheme.textFaint());
+        int valueRight = markX - 4;
+        // The name gives way first and keeps half the row.
+        String name = trimEnd(font, choice.label(), Math.max((w - 2 * PAD) / 2,
+            valueRight - VALUE_GAP - font.width(choice.getValueString()) - x - PAD));
+        context.text(font, name, x + PAD, ty, nameColor, false);
+        String value = trimEnd(font, choice.getValueString(), valueRight - VALUE_GAP - x - PAD - font.width(name));
+        context.text(font, value, valueRight - font.width(value), ty, GuiTheme.accentText(), false);
+        if (!open) {
+            return;
+        }
+        for (int i = 0; i < choice.count(); i++) {
+            int top = optionTop(y, i);
+            boolean over = hoverAllowed && isOver(mouseX, mouseY, x, top, w, OPTION_HEIGHT);
+            boolean chosen = choice.isChosen(i);
+            if (over) {
+                context.fill(x, top, x + w, top + OPTION_HEIGHT, GuiTheme.HOVER_WASH);
+                context.guiRenderState.up();
+            }
+            int dotX = x + PAD + OPTION_INSET;
+            int dotY = top + (OPTION_HEIGHT - OPTION_DOT) / 2;
+            context.fill(dotX, dotY, dotX + OPTION_DOT, dotY + OPTION_DOT,
+                chosen ? GuiTheme.accent() : GuiTheme.scrollThumb());
+            int labelX = dotX + OPTION_DOT + OPTION_GAP;
+            context.text(font, trimEnd(font, choice.labelOf(i), x + w - PAD - labelX), labelX,
+                GuiTheme.textY(top, OPTION_HEIGHT),
+                chosen ? GuiTheme.accentText() : over ? GuiTheme.text() : GuiTheme.textDim(), false);
+        }
     }
 
     // The rainbow toggle needs a visible control. Nobody finds a right click.
@@ -525,15 +581,20 @@ public final class SettingWidget {
     }
 
     private static boolean overRainbowChip(Font font, double mx, double my, int x, int y, int w) {
-        return isOver(mx, my, rainbowChipX(font, x, w), y + 1, rainbowChipWidth(font), BOX);
-    }
-
-    private static boolean overSwatch(double mx, double my, int x, int y, int w) {
-        return isOver(mx, my, x + w - PAD - BOX, y + 1, BOX, BOX);
+        return isOver(mx, my, rainbowChipX(font, x, w), y, rainbowChipWidth(font), GuiTheme.SETTING_HEIGHT);
     }
 
     private static int barTop(int y, int index) {
-        return y + GuiTheme.SETTING_HEIGHT - 4 + index * BAR_PITCH;
+        return y + GuiTheme.SETTING_HEIGHT + 1 + index * BAR_PITCH;
+    }
+
+    // The line under the three bars.
+    private static int hexTop(int y) {
+        return barTop(y, COLOR_BARS);
+    }
+
+    private static boolean overHex(double my, int y) {
+        return my >= hexTop(y) && my < hexTop(y) + HEX_HEIGHT;
     }
 
     // Each bar owns the gap beneath it.
@@ -550,19 +611,25 @@ public final class SettingWidget {
         }
     }
 
+    // The line of a colour holds the rainbow switch and a swatch. The three bars and the code
+    // only show whilst the row lies open.
     private static void renderColor(GuiGraphicsExtractor context, Font font, ColorSetting c,
-                                    int x, int y, int w, boolean swatchLit) {
+                                    int x, int y, int w, boolean hexLit, Host host) {
         int chipX = rainbowChipX(font, x, w);
         int chipW = rainbowChipWidth(font);
-        RenderUtil.roundedBorderedRect(context, chipX, y + 1, chipX + chipW, y + 1 + BOX, 2,
+        int boxY = y + (GuiTheme.SETTING_HEIGHT - BOX) / 2;
+        RenderUtil.roundedBorderedRect(context, chipX, boxY, chipX + chipW, boxY + BOX, 2,
             c.isRainbow() ? GuiTheme.accentOn(GuiTheme.bgSetting(), 0.7f) : GuiTheme.bgRow(),
             c.isRainbow() ? GuiTheme.accent() : GuiTheme.edge());
         context.guiRenderState.up();
-        context.text(font, RAINBOW_LABEL, chipX + 3, y + 1 + (BOX - GuiTheme.TEXT_HEIGHT) / 2,
+        context.text(font, RAINBOW_LABEL, chipX + 3, boxY + (BOX - GuiTheme.TEXT_HEIGHT) / 2,
             c.isRainbow() ? GuiTheme.text() : GuiTheme.textFaint(), false);
 
-        RenderUtil.roundedBorderedRect(context, x + w - PAD - BOX, y + 1, x + w - PAD, y + 1 + BOX, 2,
-            c.getColor(), swatchLit ? GuiTheme.accentText() : GuiTheme.outline());
+        RenderUtil.roundedBorderedRect(context, x + w - PAD - BOX, boxY, x + w - PAD, boxY + BOX, 2,
+            c.getColor(), host.isOpen(c) ? GuiTheme.accentText() : GuiTheme.outline());
+        if (!host.isOpen(c)) {
+            return;
+        }
         int barX = x + PAD;
         int barW = w - 2 * PAD;
         RenderUtil.hueBar(context, barX, barTop(y, HUE_CHANNEL), barW, BAR_HEIGHT);
@@ -572,6 +639,7 @@ public final class SettingWidget {
         ramp(context, barX, barTop(y, BRIGHTNESS_CHANNEL), barW, 0xFF000000,
             ColorUtil.hsv(c.getHue(), c.getSaturation(), 1f));
         context.guiRenderState.up();
+        // A colour that goes round the wheel has no one code and no place on a bar.
         if (c.isRainbow()) {
             return;
         }
@@ -579,6 +647,16 @@ public final class SettingWidget {
         barCursor(context, barX, barTop(y, HUE_CHANNEL), barW, c.getHue() / 360f, marker);
         barCursor(context, barX, barTop(y, SATURATION_CHANNEL), barW, c.getSaturation(), marker);
         barCursor(context, barX, barTop(y, BRIGHTNESS_CHANNEL), barW, c.getBrightness(), marker);
+
+        int hexY = GuiTheme.textY(hexTop(y), HEX_HEIGHT);
+        context.text(font, HEX_LABEL, barX, hexY, GuiTheme.textFaint(), false);
+        if (host.isEditing(c)) {
+            int room = font.width(WIDEST_HEX) + 2;
+            host.getEditField().render(context, font, x + w - PAD - room, hexY, room, GuiTheme.accentText(), true);
+        } else {
+            context.text(font, c.hex(), x + w - PAD - font.width(c.hex()), hexY,
+                hexLit ? GuiTheme.accentText() : GuiTheme.textDim(), false);
+        }
     }
 
     // The vanilla gradient fill only runs top to bottom.
@@ -604,7 +682,7 @@ public final class SettingWidget {
     private static void renderText(GuiGraphicsExtractor context, Font font, TextSetting t,
                                    int x, int y, int w, int nameColor, int ty, Host host) {
         // The name gives way first. The value keeps at least half the row.
-        String name = trimEnd(font, t.getName(), (w - 2 * PAD) / 2);
+        String name = trimEnd(font, t.label(), (w - 2 * PAD) / 2);
         context.text(font, name, x + PAD, ty, nameColor, false);
         boolean editing = host.isEditing(t);
         int room = roomBeside(font, name, w);
@@ -622,15 +700,15 @@ public final class SettingWidget {
             t.isBlank() ? GuiTheme.textFaint() : GuiTheme.text(), false);
     }
 
-    public static int blockHeight(SettingBlock block) {
-        return rowsHeight(block, layout(block)) + (ResetFoot.shows(block) ? GuiTheme.SETTING_HEIGHT : 0);
+    public static int blockHeight(SettingBlock block, Host host) {
+        return rowsHeight(block, layout(block), host) + (ResetFoot.shows(block) ? GuiTheme.SETTING_HEIGHT : 0);
     }
 
-    private static int rowsHeight(SettingBlock block, Layout layout) {
+    private static int rowsHeight(SettingBlock block, Layout layout, Host host) {
         int height = 4;
         for (int i = 0; i < block.rows(); i++) {
             if (layout.shown[i]) {
-                height += rowHeight(block.row(i));
+                height += rowHeight(block.row(i), host);
             }
         }
         return height;
@@ -710,7 +788,7 @@ public final class SettingWidget {
         ResetMarks.Strip strip = new ResetMarks.Strip(block, layout.shown, rowX, cx + cw);
         int x = rowX + INDENT;
         int right = rowX + rowW - 2;
-        int bottom = rowY + rowsHeight(block, layout) + (strip.hasFoot() ? GuiTheme.SETTING_HEIGHT : 0) - 2;
+        int bottom = rowY + rowsHeight(block, layout, host) + (strip.hasFoot() ? GuiTheme.SETTING_HEIGHT : 0) - 2;
         RenderUtil.roundedRect(context, x, rowY, right, bottom, GuiTheme.CORNER,
             GuiTheme.bgSetting(), false, true);
         context.fill(x, rowY, x + 1, bottom, GuiTheme.accentOn(GuiTheme.bgSetting(), 0.55f));
@@ -722,7 +800,7 @@ public final class SettingWidget {
                 continue;
             }
             Setting<?> setting = block.row(i);
-            int h = rowHeight(setting);
+            int h = rowHeight(setting, host);
             int indent = layout.indent[i];
             if (indent > 0) {
                 subGuide(context, cx, y, indent, h);
@@ -757,7 +835,7 @@ public final class SettingWidget {
                 continue;
             }
             Setting<?> setting = block.row(i);
-            int h = rowHeight(setting);
+            int h = rowHeight(setting, host);
             if (ResetMarks.inZone(mx, my, rowX, y)) {
                 if (!drag.isActive()) {
                     new ResetMarks.Strip(block, layout.shown, rowX, cx + cw).press(i, button);
@@ -827,109 +905,152 @@ public final class SettingWidget {
             listening ? GuiTheme.accentText() : lit ? GuiTheme.text() : GuiTheme.textDim(), false);
     }
 
-    // The hit test has already been done by the caller.
+    // The hit test has already been done by the caller. Each kind of row says whether the press
+    // changed something worth saving.
     private static void click(Setting<?> setting, boolean holdable, double mx, double my, int x, int y,
                               int width, int button, Host host, Drag drag) {
         if (!InputUtil.isLeft(button) && !InputUtil.isRight(button)) {
             return;
         }
-        switch (setting) {
-            case KeybindSetting k when holdable && overWayChip(ClientFonts.gui(), k, host, mx, x, width) ->
-                k.setHold(!k.isHold());
-            case KeybindSetting k -> {
-                host.startListening(k);
-                return;
+        boolean left = InputUtil.isLeft(button);
+        boolean changed = switch (setting) {
+            case KeybindSetting k -> clickBind(k, holdable, mx, x, width, host);
+            case BoolSetting b -> {
+                b.toggle();
+                yield true;
             }
-            case BoolSetting b -> b.toggle();
-            case NumberSetting n -> {
-                if (InputUtil.isLeft(button) && overNumberValue(ClientFonts.gui(), mx, my, n, x, y, width)) {
-                    host.startEditing(n);
-                    return;
-                }
-                n.beginSlider();
-                drag.slider = n;
-                n.setFromSlider(fraction(x, width, mx));
+            case NumberSetting n -> clickNumber(n, left, mx, my, x, y, width, host, drag);
+            case EnumSetting<?> e -> clickChoice(e, left, my, y, host);
+            case ColorSetting c -> clickColor(c, left, mx, my, x, y, width, host, drag);
+            case PickList<?> r -> {
+                host.openPicker(r);
+                yield true;
             }
-            case EnumSetting<?> e -> e.cycle(InputUtil.isLeft(button));
-            case ColorSetting c -> {
-                if (InputUtil.isLeft(button) && overSwatch(mx, my, x, y, width)) {
-                    host.startEditing(c);
-                    return;
-                }
-                if (InputUtil.isRight(button) || overRainbowChip(ClientFonts.gui(), mx, my, x, y, width)) {
-                    c.setRainbow(!c.isRainbow());
-                } else if (my >= barTop(y, HUE_CHANNEL)) {
-                    c.setRainbow(false);
-                    drag.color = c;
-                    drag.channel = barIndex(my, y);
-                    setChannel(c, drag.channel, (float) fraction(x, width, mx));
-                } else {
-                    return;
-                }
-            }
-            case PickList<?> r -> host.openPicker(r);
             case TextSetting t -> {
                 host.startEditing(t);
-                return;
+                yield false;
             }
-            // A left press waits to see whether it becomes a drag. Release decides.
-            case RankSetting<?> r -> {
-                int index = entryAt(r, my, y);
-                if (index < 0) {
-                    return;
-                }
-                if (InputUtil.isLeft(button)) {
-                    drag.grab(r, index, my, entryTop(y, 0));
-                    return;
-                }
-                r.toggle(index);
-            }
-            // A left press on a cell paints the opposite of what it lands on and a right press rubs
-            // out. Release saves the stroke.
-            case GridSetting g -> {
-                if (my < y + GuiTheme.SETTING_HEIGHT) {
-                    g.cycleSize(InputUtil.isLeft(button));
-                } else {
-                    GridBox box = GridBox.of(g, x, y, width);
-                    GridSetting.Cell cell = box.cellAt(mx, my);
-                    if (cell == null) {
-                        return;
-                    }
-                    boolean paint = InputUtil.isLeft(button) && !g.isOn(cell.column(), cell.row());
-                    g.set(cell.column(), cell.row(), paint);
-                    drag.paint(g, box, cell, paint);
-                    return;
-                }
-            }
+            case RankSetting<?> r -> clickRank(r, left, my, y, drag);
+            case GridSetting g -> clickGrid(g, left, mx, my, x, y, width, drag);
             // Whatever the action changes saves itself. The row holds nothing.
             case ActionSetting a -> {
                 a.press();
-                return;
+                yield false;
             }
-            default -> {
-            }
+            default -> true;
+        };
+        if (changed) {
+            OfflineClient.INSTANCE.getConfigManager().saveSoon();
         }
-        OfflineClient.INSTANCE.getConfigManager().saveSoon();
     }
 
+    private static boolean clickBind(KeybindSetting bind, boolean holdable, double mx, int x, int width,
+                                     Host host) {
+        if (holdable && overWayChip(ClientFonts.gui(), bind, host, mx, x, width)) {
+            bind.setHold(!bind.isHold());
+            return true;
+        }
+        host.startListening(bind);
+        return false;
+    }
+
+    private static boolean clickNumber(NumberSetting number, boolean left, double mx, double my, int x, int y,
+                                       int width, Host host, Drag drag) {
+        if (left && overNumberValue(ClientFonts.gui(), mx, my, number, x, y, width)) {
+            host.startEditing(number);
+            return false;
+        }
+        number.beginSlider();
+        drag.slider = number;
+        number.setFromSlider(fraction(x, width, mx));
+        return true;
+    }
+
+    // A right press steps to the next choice without opening the list.
+    private static boolean clickChoice(EnumSetting<?> choice, boolean left, double my, int y, Host host) {
+        int option = host.isOpen(choice) ? optionAt(choice, my, y) : -1;
+        if (option >= 0) {
+            choice.choose(option);
+        } else if (!left) {
+            choice.cycle(true);
+            return true;
+        }
+        host.toggleOpen(choice);
+        return option >= 0;
+    }
+
+    private static boolean clickColor(ColorSetting color, boolean left, double mx, double my, int x, int y,
+                                      int width, Host host, Drag drag) {
+        if (!left || overRainbowChip(ClientFonts.gui(), mx, my, x, y, width)) {
+            color.setRainbow(!color.isRainbow());
+            return true;
+        }
+        if (my < y + GuiTheme.SETTING_HEIGHT) {
+            host.toggleOpen(color);
+            return false;
+        }
+        if (overHex(my, y)) {
+            if (!color.isRainbow()) {
+                host.startEditing(color);
+            }
+            return false;
+        }
+        color.setRainbow(false);
+        drag.color = color;
+        drag.channel = barIndex(my, y);
+        setChannel(color, drag.channel, (float) fraction(x, width, mx));
+        return true;
+    }
+
+    // A left press waits to see whether it becomes a drag. Release decides.
+    private static boolean clickRank(RankSetting<?> rank, boolean left, double my, int y, Drag drag) {
+        int index = entryAt(rank, my, y);
+        if (index < 0) {
+            return false;
+        }
+        if (left) {
+            drag.grab(rank, index, my, entryTop(y, 0));
+            return false;
+        }
+        rank.toggle(index);
+        return true;
+    }
+
+    // A left press on a cell paints the opposite of what it lands on and a right press rubs
+    // out. Release saves the stroke.
+    private static boolean clickGrid(GridSetting grid, boolean left, double mx, double my, int x, int y,
+                                     int width, Drag drag) {
+        if (my < y + GuiTheme.SETTING_HEIGHT) {
+            grid.cycleSize(left);
+            return true;
+        }
+        GridBox box = GridBox.of(grid, x, y, width);
+        GridSetting.Cell cell = box.cellAt(mx, my);
+        if (cell != null) {
+            boolean paint = left && !grid.isOn(cell.column(), cell.row());
+            grid.set(cell.column(), cell.row(), paint);
+            drag.paint(grid, box, cell, paint);
+        }
+        return false;
+    }
+
+    // Empty where not even one letter fits before the mark.
     public static String trimEnd(Font font, String text, int room) {
         if (font.width(text) <= room) {
             return text;
         }
-        // A lone dot reads worse than an empty space.
-        if (room < font.width("..")) {
-            return "";
+        for (int end = text.length() - 1; end > 0; end--) {
+            String cut = text.substring(0, end).stripTrailing() + ELLIPSIS;
+            if (font.width(cut) <= room) {
+                return cut;
+            }
         }
-        String value = text;
-        while (font.width(value) > room && value.length() > 2) {
-            value = value.substring(0, value.length() - 2) + ".";
-        }
-        return value;
+        return "";
     }
 
     private static void checkbox(GuiGraphicsExtractor context, int x, int y, boolean on) {
         RenderUtil.roundedBorderedRect(context, x, y, x + BOX, y + BOX, 2,
-            on ? GuiTheme.accent() : GuiTheme.bgSetting(), on ? GuiTheme.accent() : GuiTheme.edge());
+            on ? GuiTheme.accent() : GuiTheme.bgSetting(), on ? GuiTheme.accent() : GuiTheme.textFaint());
         context.guiRenderState.up();
         if (on) {
             RenderUtil.tick(context, x + 2, y + 2, GuiTheme.contrastText(GuiTheme.accent()));

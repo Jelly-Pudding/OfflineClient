@@ -28,17 +28,15 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 // Each dimension keeps its own tiles and a tile is read as its chunk arrives and again when the
 // server changes a block in it. A visit reads the colour of each saved chunk and the tiles of a
 // region only once a view needs them. A second layer holds the land at your own height round you
-// for a view under a roof. Game thread only apart from recording changed blocks.
+// for a view under a roof. Game thread only.
 public final class TerrainCache {
 
     // How long each tick may spend reading chunks in nanoseconds. The rest wait their turn. A
@@ -70,10 +68,6 @@ public final class TerrainCache {
     private final LongLinkedOpenHashSet waiting = new LongLinkedOpenHashSet();
     // Chunks whose first row was shaded flat because the chunk north of them had not arrived.
     private final LongOpenHashSet flatNorth = new LongOpenHashSet();
-    // Chunks the server changed. Filled from the network thread. The game applies a change after
-    // it is seen and the chunk is read on the tick after.
-    private final Set<Long> changed = ConcurrentHashMap.newKeySet();
-    private LongOpenHashSet due = new LongOpenHashSet();
     private final LongOpenHashSet caveRead = new LongOpenHashSet();
     private int caveY = TerrainColumns.UNKNOWN;
     private long caveCentre = ChunkPos.INVALID_CHUNK_POS;
@@ -108,8 +102,6 @@ public final class TerrainCache {
 
     public void stop() {
         waiting.clear();
-        changed.clear();
-        due.clear();
         clearCave();
         writeDue(true);
         letGo(0);
@@ -119,7 +111,7 @@ public final class TerrainCache {
         waiting.add(chunk.getPos().pack());
     }
 
-    // Safe from any thread.
+    // Takes a packet the game has handled. The chunks it changed are read again ahead of the rest.
     public void noteChange(Packet<?> packet) {
         switch (packet) {
             case ClientboundBlockUpdatePacket update -> changedAt(update.getPos());
@@ -133,10 +125,15 @@ public final class TerrainCache {
     private void changedAt(BlockPos pos) {
         int x = SectionPos.blockToSectionCoord(pos.getX());
         int z = SectionPos.blockToSectionCoord(pos.getZ());
-        changed.add(ChunkPos.pack(x, z));
+        readAgain(ChunkPos.pack(x, z));
         if (SectionPos.sectionRelative(pos.getZ()) == SectionPos.SECTION_MAX_INDEX) {
-            changed.add(ChunkPos.pack(x, z + 1));
+            readAgain(ChunkPos.pack(x, z + 1));
         }
+    }
+
+    private void readAgain(long key) {
+        waiting.addAndMoveToFirst(key);
+        caveRead.remove(key);
     }
 
     public void tick(int caveChunks) {
@@ -151,7 +148,6 @@ public final class TerrainCache {
             enter();
         }
         syncSaving();
-        takeChanges();
         readWaiting(level);
         keepCave(level, player, caveChunks);
         here.want(player.getBlockX() - KEEP_AROUND, player.getBlockZ() - KEEP_AROUND,
@@ -261,20 +257,6 @@ public final class TerrainCache {
     private void letGo(long idleMs) {
         if (saving) {
             layers.values().forEach(layer -> layer.letGo(idleMs));
-        }
-    }
-
-    private void takeChanges() {
-        LongOpenHashSet ready = due;
-        due = new LongOpenHashSet();
-        for (Iterator<Long> keys = changed.iterator(); keys.hasNext(); ) {
-            due.add(keys.next().longValue());
-            keys.remove();
-        }
-        for (LongIterator keys = ready.iterator(); keys.hasNext(); ) {
-            long key = keys.nextLong();
-            waiting.addAndMoveToFirst(key);
-            caveRead.remove(key);
         }
     }
 

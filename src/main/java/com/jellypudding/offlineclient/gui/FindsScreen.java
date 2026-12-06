@@ -192,7 +192,7 @@ public final class FindsScreen extends ListWindow {
         }
         text.append(BlockUtil.text(find.pos())).append(SEPARATOR).append(ServerInfo.dimensionName(find.dimension()));
         if (distance >= 0) {
-            text.append(SEPARATOR).append(Math.round(distance)).append(" blocks");
+            text.append(SEPARATOR).append(Tally.blocks(distance));
         }
         long age = System.currentTimeMillis() - find.found();
         return text.append(SEPARATOR).append(ChatUtil.ago(age)).toString();

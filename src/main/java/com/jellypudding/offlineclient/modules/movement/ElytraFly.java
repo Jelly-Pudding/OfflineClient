@@ -1,7 +1,7 @@
 package com.jellypudding.offlineclient.modules.movement;
 
 import com.jellypudding.offlineclient.event.Subscribe;
-import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.event.events.PostMotionEvent;
 import com.jellypudding.offlineclient.event.events.TickEvent;
 import com.jellypudding.offlineclient.module.Category;
@@ -800,7 +800,7 @@ public final class ElytraFly extends Module {
     }
 
     @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
+    private void onPacketHandled(PacketHandledEvent event) {
         if (mode.is(Mode.BOUNCE)) {
             bounce.onPacket(event.getPacket());
         }

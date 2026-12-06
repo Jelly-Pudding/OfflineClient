@@ -1,6 +1,5 @@
 package com.jellypudding.offlineclient.gui;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.hud.HudManager.Placement;
@@ -41,9 +40,10 @@ public final class ClickGuiScreen extends GuiScreenBase {
 
     private static final int TILE_MARGIN = 10;
     private static final int TILE_GAP = 8;
+    private static final int TILE_GAP_TIGHT = 4;
     private static final int FOOTER_HEIGHT = 12;
     private static final int PADDING = 4;
-    private static final int TOOLTIP_WIDTH = 170;
+    private static final int OFF_SCREEN = -1;
 
     private static final String SEARCH_X = "searchX";
     private static final String SEARCH_Y = "searchY";
@@ -60,6 +60,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
     private final Panel favourites;
     private int starred = -1;
     private int hiddenSeen;
+    private final SettingsCard card = new SettingsCard(settings);
     private final List<ModuleRow> searchRows = new ArrayList<>();
     private final ScrollBar resultsScroll = new ScrollBar();
 
@@ -67,13 +68,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
     private final Map<TabStrip.Tab, TabView> views = new EnumMap<>(TabStrip.Tab.class);
     private TabStrip.Tab openTab;
 
-    private String tooltip;
-    private String wrappedFor;
-    private Font wrappedWith;
-    private List<String> wrappedLines = List.of();
-
-    // Panels with no saved layout. Tiled once the screen size is known.
-    private final List<Panel> freshPanels = new ArrayList<>();
+    private final HoverTip tip = new HoverTip();
 
     private final Map<Panel, Integer> layers = new HashMap<>();
 
@@ -104,19 +99,17 @@ public final class ClickGuiScreen extends GuiScreenBase {
         int startX = TILE_MARGIN;
         for (Category category : Category.values()) {
             Panel panel = new Panel(category.getDisplayName(), module.shownIn(category),
-                settings, startX, TabStrip.bottom() + TILE_GAP);
-            if (!SavedLayout.read(panel.getTitle(), () -> restorePanelState(panel))) {
-                freshPanels.add(panel);
-            }
+                settings, card, startX, TabStrip.bottom() + TILE_GAP);
+            SavedLayout.read(panel.getTitle(), () -> restorePanelState(panel));
             allPanels.put(panel, () -> module.showsCategory(category));
             categoryPanels.put(category, panel);
             startX += GuiTheme.PANEL_WIDTH + TILE_GAP;
         }
-        favourites = new Panel(FAVOURITES, Favourites.modules(), settings,
+        favourites = new Panel(FAVOURITES, Favourites.modules(), settings, card,
             TILE_MARGIN, TabStrip.bottom() + TILE_GAP);
         SavedLayout.read(FAVOURITES, () -> restorePanelState(favourites));
         // Favourites appears with the first star and goes with the last.
-        allPanels.put(favourites, () -> !favourites.getRows().isEmpty());
+        allPanels.put(favourites, () -> !favourites.isEmpty());
         syncPanels();
 
         panels.sort(Comparator.comparingInt(panel -> layers.getOrDefault(panel, 0)));
@@ -203,16 +196,6 @@ public final class ClickGuiScreen extends GuiScreenBase {
         if (state.has("layer")) {
             layers.put(panel, state.get("layer").getAsInt());
         }
-        if (state.has("expanded")) {
-            JsonArray expanded = state.getAsJsonArray("expanded");
-            for (ModuleRow row : panel.getRows()) {
-                for (var name : expanded) {
-                    if (row.getModule().getName().equals(name.getAsString())) {
-                        row.setExpanded(true);
-                    }
-                }
-            }
-        }
         return true;
     }
 
@@ -225,13 +208,6 @@ public final class ClickGuiScreen extends GuiScreenBase {
             // A panel off show is saved above the rest and comes back on top.
             int layer = panels.indexOf(panel);
             state.addProperty("layer", layer < 0 ? panels.size() : layer);
-            JsonArray expanded = new JsonArray();
-            for (ModuleRow row : panel.getRows()) {
-                if (row.isExpanded()) {
-                    expanded.add(row.getModule().getName());
-                }
-            }
-            state.add("expanded", expanded);
             gui.add(panel.getTitle(), state);
         }
         gui.addProperty(SEARCH_W, searchWidth);
@@ -254,9 +230,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
     @Override
     protected void releaseDrags() {
         releaseOwn();
-        for (Panel panel : allPanels.keySet()) {
-            panel.releaseDrags();
-        }
+        card.close();
     }
 
     private void releaseOwn() {
@@ -265,9 +239,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
         movingSearch = false;
         pressedBar = false;
         resultsScroll.release();
-        for (ModuleRow row : searchRows) {
-            row.mouseReleased();
-        }
+        card.mouseReleased();
         for (TabView view : views.values()) {
             view.release();
         }
@@ -281,10 +253,6 @@ public final class ClickGuiScreen extends GuiScreenBase {
     @Override
     protected void init() {
         super.init();
-        for (Panel panel : freshPanels) {
-            panel.setCollapsed(true);
-        }
-        freshPanels.clear();
         layout();
     }
 
@@ -343,49 +311,49 @@ public final class ClickGuiScreen extends GuiScreenBase {
     }
 
     // Centred rows under the search bar. Starting hard against the left edge
-    // leaves slack on one side and looks lopsided.
+    // leaves slack on one side and looks lopsided. The rows share the height of the window and
+    // each panel fills its row. The gaps close up before a panel is sent to a row of its own.
     private void tile(List<Panel> loose) {
         if (loose.isEmpty()) {
             return;
         }
         int usable = Math.max(GuiTheme.PANEL_WIDTH, viewWidth() - TILE_MARGIN * 2);
-        int y = searchY + SearchField.HEIGHT + RESULTS_GAP;
+        int gap = rowWidth(loose, 0, loose.size(), TILE_GAP_TIGHT) <= usable
+            && rowWidth(loose, 0, loose.size(), TILE_GAP) > usable ? TILE_GAP_TIGHT : TILE_GAP;
+        List<Integer> counts = new ArrayList<>();
+        for (int index = 0; index < loose.size(); index += counts.getLast()) {
+            counts.add(rowCount(loose, index, usable, gap));
+        }
+        int top = searchY + SearchField.HEIGHT + RESULTS_GAP;
+        int room = viewHeight() - TILE_MARGIN - top - (counts.size() - 1) * TILE_GAP;
+        int band = Math.max(GuiTheme.HEADER_HEIGHT, room / counts.size());
         int index = 0;
-        while (index < loose.size()) {
-            int count = rowCount(loose, index, usable);
-            int x = (viewWidth() - rowWidth(loose, index, count)) / 2;
+        for (int row = 0; row < counts.size(); row++) {
+            int count = counts.get(row);
+            int y = top + row * (band + TILE_GAP);
+            int x = (viewWidth() - rowWidth(loose, index, count, gap)) / 2;
             for (int i = 0; i < count; i++) {
                 Panel panel = loose.get(index + i);
                 panel.setPosition(x, y);
-                x += panel.getWidth() + TILE_GAP;
+                panel.setFloor(y + band);
+                x += panel.getWidth() + gap;
             }
             index += count;
-            y += GuiTheme.HEADER_HEIGHT + TILE_GAP;
         }
     }
 
-    private static int rowCount(List<Panel> loose, int from, int usable) {
-        int count = 0;
-        int used = 0;
-        for (int i = from; i < loose.size(); i++) {
-            int next = used == 0 ? loose.get(i).getWidth()
-                : used + TILE_GAP + loose.get(i).getWidth();
-            if (count > 0 && next > usable) {
-                break;
-            }
-            used = next;
+    private static int rowCount(List<Panel> loose, int from, int usable, int gap) {
+        int count = 1;
+        while (from + count < loose.size() && rowWidth(loose, from, count + 1, gap) <= usable) {
             count++;
         }
         return count;
     }
 
-    private static int rowWidth(List<Panel> loose, int from, int count) {
-        int total = 0;
+    private static int rowWidth(List<Panel> loose, int from, int count, int gap) {
+        int total = (count - 1) * gap;
         for (int i = from; i < from + count; i++) {
             total += loose.get(i).getWidth();
-            if (i > from) {
-                total += TILE_GAP;
-            }
         }
         return total;
     }
@@ -422,41 +390,9 @@ public final class ClickGuiScreen extends GuiScreenBase {
         return PADDING + resultsViewHeight();
     }
 
-    private int resultsTrackX() {
-        return ScrollBar.trackX(searchX + 2, searchWidth - 4);
-    }
-
-    // An expanded row can be taller than the view. Its top edge is pinned
-    // into sight and the rest is reached by scrolling.
-    private void keepVisible(ModuleRow target) {
-        int view = resultsViewHeight();
-        int top = 0;
-        for (ModuleRow row : searchRows) {
-            if (row == target) {
-                break;
-            }
-            top += row.getHeight();
-        }
-        int offset = resultsScroll.getOffset();
-        int bottom = top + target.getHeight();
-        boolean outOfSight = bottom <= offset || top >= offset + view;
-        if (outOfSight) {
-            offset = top;
-        } else if (target.getHeight() <= view) {
-            if (bottom > offset + view) {
-                offset = bottom - view;
-            }
-            if (top < offset) {
-                offset = top;
-            }
-        }
-        // A row taller than the view that is already partly in sight stays where it is.
-        resultsScroll.setOffset(ScrollBar.clamp(offset, resultsContentHeight(), view));
-    }
-
     @Override
     protected void renderGui(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTicks) {
-        tooltip = null;
+        tip.clear();
         Font font = ClientFonts.gui();
         if (drawnAt != scale()) {
             layout();
@@ -468,6 +404,9 @@ public final class ClickGuiScreen extends GuiScreenBase {
         if (syncPanels()) {
             layout();
         }
+        card.update(mouseX, mouseY, viewWidth(), viewHeight(), cardCeiling());
+        // Nothing under the card lights up beneath the pointer.
+        int hoverX = card.isOver(mouseX, mouseY) ? OFF_SCREEN : mouseX;
         if (openTab == null) {
             for (Panel panel : panels) {
                 panel.update(mouseX, mouseY, viewWidth(), viewHeight(), 0);
@@ -475,11 +414,11 @@ public final class ClickGuiScreen extends GuiScreenBase {
             covered.clear();
             coverOverlay();
             if (searchFront) {
-                renderPanels(context, mouseX, mouseY);
-                renderSearch(context, font, mouseX, mouseY);
+                renderPanels(context, hoverX, mouseY);
+                renderSearch(context, font, mouseX, mouseY, hoverX);
             } else {
-                renderSearch(context, font, mouseX, mouseY);
-                renderPanels(context, mouseX, mouseY);
+                renderSearch(context, font, mouseX, mouseY, hoverX);
+                renderPanels(context, hoverX, mouseY);
             }
         } else {
             covered.clear();
@@ -492,20 +431,25 @@ public final class ClickGuiScreen extends GuiScreenBase {
 
         if (showsTabs()) {
             cover(context, tabs.bounds(viewWidth()));
-            tabs.render(context, viewWidth(), mouseX, mouseY, openTab);
+            tabs.render(context, viewWidth(), hoverX, mouseY, openTab);
         }
+        card.render(context, mouseX, mouseY);
 
-        if (tooltip != null && !tooltip.isEmpty() && GuiTheme.hoverHelp()) {
-            RenderUtil.tooltip(context, font, wrap(font, tooltip), mouseX, mouseY,
-                viewWidth(), viewHeight(), GuiTheme.bgTooltip(), GuiTheme.text());
+        if (GuiTheme.hoverHelp()) {
+            tip.render(context, font, mouseX, mouseY, viewWidth(), viewHeight());
         }
     }
 
+    // The card keeps clear of the search bar as long as the bar sits where the layout put it.
+    private int cardCeiling() {
+        return searchPlaced ? searchFloor() : searchY + SearchField.HEIGHT;
+    }
+
     // Anything the GUI lays over the overlay gets a solid backing rather than two lots of writing
-    // in one place.
+    // in one place. A blurred overlay is no writing any more.
     private void coverOverlay() {
         HudModule hud = Modules.active(HudModule.class);
-        if (hud == null || OfflineClient.MC.player == null) {
+        if (hud == null || OfflineClient.MC.player == null || GuiTheme.blurs(this)) {
             return;
         }
         for (Placement placed : hud.getManager().shown(ClientFonts.hud(), width, height, hud.overlayHidden())) {
@@ -530,7 +474,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
         return Modules.get(ClickGuiModule.class).showsTabs();
     }
 
-    private void renderSearch(GuiGraphicsExtractor context, Font font, int mouseX, int mouseY) {
+    private void renderSearch(GuiGraphicsExtractor context, Font font, int mouseX, int mouseY, int hoverX) {
         if (movingSearch) {
             int floor = searchFloor();
             searchX = Math.clamp(mouseX - grabX, 0, Math.max(0, viewWidth() - searchWidth));
@@ -551,12 +495,12 @@ public final class ClickGuiScreen extends GuiScreenBase {
         }
         cover(context, new int[] {searchX, searchY, searchX + searchWidth,
             searchY + SearchField.HEIGHT});
-        renderSearchBox(context, font, searchX, searchY, searchWidth, mouseX, mouseY,
+        renderSearchBox(context, font, searchX, searchY, searchWidth, hoverX, mouseY,
             searchRows.size());
         if (isSearching()) {
             cover(context, new int[] {searchX, resultsTop(), searchX + searchWidth,
                 resultsTop() + resultsBoxHeight()});
-            renderSearchResults(context, font, mouseX, mouseY);
+            renderSearchResults(context, font, hoverX, mouseY);
         }
     }
 
@@ -594,34 +538,20 @@ public final class ClickGuiScreen extends GuiScreenBase {
 
         int view = resultsViewHeight();
         int total = resultsContentHeight();
-        boolean scrollable = total > view;
-        int rowW = ScrollBar.rowWidth(searchWidth - 4, total, view);
+        int rowsW = searchWidth - 4;
         resultsScroll.update(mouseY, total, view);
 
-        context.enableScissor(rowX, viewTop, rowX + rowW, viewTop + view);
-        ModuleRow.renderAll(context, searchRows, rowX, viewTop, view, rowW, resultsScroll.getOffset(),
+        context.enableScissor(rowX, viewTop, rowX + rowsW, viewTop + view);
+        ModuleRow.renderAll(context, searchRows, rowX, viewTop, view, rowsW, resultsScroll.getOffset(),
             mouseX, mouseY);
         context.disableScissor();
-
-        if (scrollable) {
-            int trackX = resultsTrackX();
-            resultsScroll.render(context, trackX, viewTop, view, total,
-                ScrollBar.isOverTrack(mouseX, mouseY, trackX, viewTop, view));
-        }
-    }
-
-    private List<String> wrap(Font font, String text) {
-        if (!text.equals(wrappedFor) || font != wrappedWith) {
-            wrappedFor = text;
-            wrappedWith = font;
-            wrappedLines = RenderUtil.wrap(font, text, TOOLTIP_WIDTH);
-        }
-        return wrappedLines;
+        context.guiRenderState.up();
+        resultsScroll.render(context, rowX, rowsW, viewTop, view, total, mouseX, mouseY);
     }
 
     @Override
     public void setTooltip(String tooltip) {
-        this.tooltip = tooltip;
+        tip.say(tooltip);
     }
 
     @Override
@@ -632,6 +562,9 @@ public final class ClickGuiScreen extends GuiScreenBase {
         settings.beginClick();
         pressedBar = false;
 
+        if (card.mouseClicked(mx, my, button)) {
+            return true;
+        }
         if (showsTabs() && tabs.mouseClicked(mx, my, button, this::chooseTab)) {
             return true;
         }
@@ -708,6 +641,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
             views.get(openTab).release();
         }
         openTab = openTab == tab ? null : tab;
+        card.close();
         searchBar.setFocused(false);
     }
 
@@ -726,10 +660,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
 
         int viewTop = y + 2;
         int view = resultsViewHeight();
-        int trackX = resultsTrackX();
-        if (resultsContentHeight() > view
-            && ScrollBar.isOverTrack(mx, my, trackX, viewTop, view)) {
-            resultsScroll.beginDrag((int) my);
+        if (resultsScroll.press(mx, my, rowX, rowsW, viewTop, view, resultsContentHeight())) {
             return true;
         }
         // Rows scrolled out of the strip are placed but not clickable.
@@ -738,9 +669,6 @@ public final class ClickGuiScreen extends GuiScreenBase {
         }
         for (ModuleRow row : searchRows) {
             if (row.mouseClicked(mx, my, button)) {
-                // Keys go to whatever the row is editing and not the search box.
-                searchBar.setFocused(false);
-                keepVisible(row);
                 return true;
             }
         }
@@ -775,6 +703,9 @@ public final class ClickGuiScreen extends GuiScreenBase {
 
     @Override
     protected boolean scrollGui(double mx, double my, double amount) {
+        if (card.wheel(mx, my, amount)) {
+            return true;
+        }
         if (openTab != null) {
             TabView view = views.get(openTab);
             if (view.isOver(mx, my)) {
@@ -820,7 +751,13 @@ public final class ClickGuiScreen extends GuiScreenBase {
         if (openTab != null && views.get(openTab).keyPressed(event)) {
             return true;
         }
-        if (event.key() == InputConstants.KEY_ESCAPE && openTab != null && !isTyping()) {
+        boolean escape = event.key() == InputConstants.KEY_ESCAPE;
+        // The card lies on top of the rest. Only a value being typed in one of its rows goes first.
+        if (escape && card.isOpen() && !settings.isEditing() && !settings.isListening()) {
+            card.close();
+            return true;
+        }
+        if (escape && openTab != null && !isTyping()) {
             openTab = null;
             return true;
         }
@@ -842,10 +779,6 @@ public final class ClickGuiScreen extends GuiScreenBase {
 
     @Override
     protected void onSearchChanged() {
-        // A row or a thumb held whilst its list is dropped would never let go.
-        for (ModuleRow row : searchRows) {
-            row.mouseReleased();
-        }
         searchRows.clear();
         resultsScroll.release();
         resultsScroll.setOffset(0);
@@ -854,7 +787,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
         }
         for (Module module : SearchRank.rank(OfflineClient.INSTANCE.getModuleManager().getAll(),
             module -> module.searchScore(search()))) {
-            searchRows.add(new ModuleRow(module, settings));
+            searchRows.add(new ModuleRow(module, settings, card));
         }
     }
 }

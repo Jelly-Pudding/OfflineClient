@@ -303,11 +303,9 @@ public final class GlideMirror {
     @Subscribe
     private void onPacketReceive(PacketReceiveEvent event) {
         Packet<?> packet = event.getPacket();
-        LocalPlayer player = OfflineClient.MC.player;
         if (packet instanceof ClientboundLoginPacket || packet instanceof ClientboundRespawnPacket) {
             tell(Vec3.ZERO);
-        } else if (player != null && packet instanceof ClientboundSetEntityMotionPacket motion
-            && motion.id() == player.getId()) {
+        } else if (packet instanceof ClientboundSetEntityMotionPacket motion && OwnId.is(motion.id())) {
             tell(motion.movement());
         } else if (packet instanceof ClientboundExplodePacket blast) {
             blast.playerKnockback().ifPresent(push -> blasts.accumulateAndGet(push, Vec3::add));

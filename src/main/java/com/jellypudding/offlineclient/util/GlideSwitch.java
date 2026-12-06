@@ -223,9 +223,7 @@ public final class GlideSwitch {
             }
             return;
         }
-        LocalPlayer player = OfflineClient.MC.player;
-        if (player == null || !(packet instanceof ClientboundSetEntityDataPacket data)
-            || data.id() != player.getId()) {
+        if (!(packet instanceof ClientboundSetEntityDataPacket data) || !OwnId.is(data.id())) {
             return;
         }
         for (SynchedEntityData.DataValue<?> value : data.packedItems()) {

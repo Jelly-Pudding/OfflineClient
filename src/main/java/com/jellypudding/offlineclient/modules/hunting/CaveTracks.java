@@ -3,7 +3,7 @@ package com.jellypudding.offlineclient.modules.hunting;
 import com.jellypudding.offlineclient.config.FindLog;
 import com.jellypudding.offlineclient.config.FindSource;
 import com.jellypudding.offlineclient.event.Subscribe;
-import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.event.events.Render3DEvent;
 import com.jellypudding.offlineclient.event.events.TickEvent;
 import com.jellypudding.offlineclient.gui.FindsScreen;
@@ -137,7 +137,7 @@ public final class CaveTracks extends Module implements FindSource {
     }
 
     @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
+    private void onPacketHandled(PacketHandledEvent event) {
         scanner.markChanged(event.getPacket());
     }
 

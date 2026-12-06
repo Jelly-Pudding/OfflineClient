@@ -32,6 +32,27 @@ public final class EnumSetting<E extends Enum<E>> extends Setting<E> {
         return own == null ? super.getDescription() : own;
     }
 
+    public int count() {
+        return values.length;
+    }
+
+    public String labelOf(int index) {
+        return label(values[index]);
+    }
+
+    public String descriptionOf(int index) {
+        String own = descriptions.get(values[index]);
+        return own == null ? super.getDescription() : own;
+    }
+
+    public boolean isChosen(int index) {
+        return values[index] == value;
+    }
+
+    public void choose(int index) {
+        value = values[index];
+    }
+
     public void cycle(boolean forward) {
         int i = value.ordinal() + (forward ? 1 : -1);
         if (i < 0) {

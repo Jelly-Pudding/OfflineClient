@@ -14,6 +14,8 @@ import java.util.function.Supplier;
 public abstract class Setting<T> {
 
     private final String name;
+    // What its row says. Shorter than the name where the rows around it already say the rest.
+    private String label;
     private final String description;
     protected T value;
     protected final T defaultValue;
@@ -32,6 +34,7 @@ public abstract class Setting<T> {
 
     protected Setting(String name, String description, T defaultValue) {
         this.name = name;
+        this.label = name;
         this.description = description;
         this.value = defaultValue;
         this.defaultValue = defaultValue;
@@ -39,6 +42,14 @@ public abstract class Setting<T> {
 
     public String getName() {
         return name;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    public void setLabel(String label) {
+        this.label = label;
     }
 
     // How commands type a name. Lower case with the spaces taken out.

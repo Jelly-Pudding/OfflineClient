@@ -16,6 +16,7 @@ import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.RenderUtil;
 import com.jellypudding.offlineclient.util.Tally;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.Font;
@@ -44,7 +45,6 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     private static final int HANDLE = 5;
     private static final int EDGE_REACH = 2;
 
-    private static final int TIP_WIDTH = 170;
     private static final int PANEL_GAP = 6;
 
     private static final double SIZE_STEP = 0.05;
@@ -103,6 +103,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
 
     private final HudManager manager;
     private final SettingHost settings = new SettingHost(this, this::setTooltip);
+    private final SettingsCard card = new SettingsCard(settings);
     private final TextInput textInput = new TextInput(this);
     private final HudFoot foot = new HudFoot();
     private final HudElementList panel;
@@ -110,7 +111,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     private final HudPick pick = new HudPick();
     private final HudSnap snap = new HudSnap();
 
-    private String tooltip;
+    private final HoverTip tip = new HoverTip();
 
     private HudElement pointed;
     private HudElement lastHeld;
@@ -134,7 +135,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     public HudEditorScreen(HudManager manager) {
         super(Component.literal("HUD editor"));
         this.manager = manager;
-        panel = new HudElementList("Overlay", PANEL_GAP, "hudList", manager.all(), settings, foot);
+        panel = new HudElementList("Overlay", PANEL_GAP, "hudList", manager.all(), settings, card, foot);
     }
 
     // Null whilst the HUD module has not been built yet.
@@ -154,7 +155,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     }
 
     private void setTooltip(String text) {
-        tooltip = text;
+        tip.say(text);
     }
 
     public void piecesChanged(String said, Defaults.Change change) {
@@ -179,6 +180,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     @Override
     public void onClose() {
         settings.commitEditing();
+        card.close();
         ResetFoot.disarm();
         panel.save();
         OfflineClient.INSTANCE.getConfigManager().saveSoon();
@@ -365,8 +367,9 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         int panelY = toPanel(mouseY);
         int panelW = toPanel(width);
         int panelH = toPanel(height);
-        tooltip = null;
+        tip.clear();
         panel.update(panelX, panelY, panelW, panelH, 0);
+        card.update(panelX, panelY, panelW, panelH, 0);
         if (!panelScale.isHeld()) {
             keepInReach(panel, panelW, panelH);
         }
@@ -377,15 +380,12 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         context.pose().pushMatrix();
         context.pose().scale(panelScale.get(), panelScale.get());
         RenderUtil.cover(context, panel.bounds(), under, GuiTheme.bgSolid());
-        panel.render(context, busy ? NOWHERE : panelX, busy ? NOWHERE : panelY);
-        HudElement hovered = hoveredInList();
-        if (tooltip == null && hovered != null) {
-            tooltip = hovered.getDescription();
-        }
-        if (tooltip != null && !tooltip.isEmpty() && GuiTheme.hoverHelp()) {
-            Font font = ClientFonts.gui();
-            RenderUtil.tooltip(context, font, RenderUtil.wrap(font, tooltip, TIP_WIDTH),
-                panelX, panelY, panelW, panelH, GuiTheme.bgTooltip(), GuiTheme.text());
+        // Nothing under the card lights up beneath the pointer.
+        boolean away = busy || card.isOver(panelX, panelY);
+        panel.render(context, away ? NOWHERE : panelX, away ? NOWHERE : panelY);
+        card.render(context, busy ? NOWHERE : panelX, busy ? NOWHERE : panelY);
+        if (GuiTheme.hoverHelp()) {
+            tip.render(context, ClientFonts.gui(), panelX, panelY, panelW, panelH);
         }
         context.pose().popMatrix();
     }
@@ -395,7 +395,9 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     }
 
     private boolean overPanel(double mouseX, double mouseY) {
-        return panel.isOver(toPanel(mouseX), toPanel(mouseY));
+        int x = toPanel(mouseX);
+        int y = toPanel(mouseY);
+        return panel.isOver(x, y) || card.isOver(x, y);
     }
 
     private int toPanel(double screen) {
@@ -413,7 +415,10 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         panelScale.hold(true);
         settings.beginClick();
         nudging = null;
-        if (panel.mouseClicked(toPanel(event.x()), toPanel(event.y()), event.button())) {
+        int panelX = toPanel(event.x());
+        int panelY = toPanel(event.y());
+        if (card.mouseClicked(panelX, panelY, event.button())
+            || panel.mouseClicked(panelX, panelY, event.button())) {
             return true;
         }
         Target target = targetAt(placements(), event.x(), event.y());
@@ -508,6 +513,10 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         if (settings.keyPressed(event)) {
             return true;
         }
+        if (event.key() == InputConstants.KEY_ESCAPE && card.isOpen()) {
+            card.close();
+            return true;
+        }
         // Not whilst a piece is held. Its next move would write over whatever came back.
         if (held == null && ResetFoot.undoKey(event)) {
             return true;
@@ -553,6 +562,9 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         nudging = null;
+        if (card.wheel(toPanel(mouseX), toPanel(mouseY), scrollY)) {
+            return true;
+        }
         if (overPanel(mouseX, mouseY)) {
             panel.wheel(scrollY);
             return true;
@@ -564,6 +576,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     public boolean mouseReleased(MouseButtonEvent event) {
         panelScale.hold(false);
         panel.mouseReleased();
+        card.mouseReleased();
         if (held != null) {
             held = null;
             grip = null;

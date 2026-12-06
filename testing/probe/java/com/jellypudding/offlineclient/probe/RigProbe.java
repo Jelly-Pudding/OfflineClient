@@ -98,6 +98,7 @@ public final class RigProbe extends JavaPlugin implements Listener {
             }
             case "close" -> Bukkit.getPlayerExact(args[1]).closeInventory();
             case "slot" -> Bukkit.getPlayerExact(args[1]).getInventory().setHeldItemSlot(Integer.parseInt(args[2]));
+            case "land" -> land(Bukkit.getPlayerExact(args[1]));
             case "stall" -> {
                 say("stall " + args[1]);
                 stall(Long.parseLong(args[1]));
@@ -121,6 +122,13 @@ public final class RigProbe extends JavaPlugin implements Listener {
             Thread.sleep(millis);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    // The rig tidies between two cases and the server may have let the player go by then.
+    private static void land(Player player) {
+        if (player != null) {
+            player.setFallDistance(0);
         }
     }
 

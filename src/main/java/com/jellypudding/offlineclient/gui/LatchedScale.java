@@ -11,18 +11,18 @@ public final class LatchedScale {
     private float value = guiScale();
     private boolean held;
 
-    // The font is a bitmap and goes soft between whole pixels. The chosen size lands on the nearest
-    // step the game's own scale allows and never outgrows the largest scale the game would pick for
-    // the window.
+    // The client's screens keep their size whatever the game's own scale is. The size is a whole
+    // number of screen pixels and never outgrows the largest scale the game would pick for the
+    // window.
     public static float guiScale() {
-        float wanted = Modules.get(ClickGuiModule.class).scale();
         Window window = OfflineClient.MC.getWindow();
         int vanilla = window.getGuiScale();
         if (vanilla <= 0) {
-            return wanted;
+            return 1;
         }
         int largest = Math.max(1, window.calculateScale(0, false));
-        return Math.clamp(Math.round(vanilla * wanted), 1, largest) / (float) vanilla;
+        int wanted = Modules.get(ClickGuiModule.class).pixelSize(window.getHeight());
+        return Math.clamp(wanted, 1, largest) / (float) vanilla;
     }
 
     // A new scale is only picked up whilst nothing is held.

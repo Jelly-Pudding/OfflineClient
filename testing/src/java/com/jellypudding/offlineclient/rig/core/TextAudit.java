@@ -64,7 +64,8 @@ public final class TextAudit {
         return "'" + text.text() + "'";
     }
 
-    // The smallest rectangle painted before the text that holds where the text starts.
+    // The smallest rectangle painted before the text that holds where the text starts. Solid
+    // paint hides whatever box lies under it and takes its place.
     private static Drawn.Box boxOf(List<Drawn> frame, int textIndex) {
         Drawn text = frame.get(textIndex);
         int startX = text.box().left() + 1;
@@ -80,7 +81,7 @@ public final class TextAudit {
                 || box.top() > text.box().top() + TOP_SLACK || box.bottom() < text.box().bottom() - BOTTOM_SLACK) {
                 continue;
             }
-            if (best == null || box.area() < best.area()) {
+            if (paint.alpha() >= SOLID || best == null || box.area() < best.area()) {
                 best = box;
             }
         }

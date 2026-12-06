@@ -1,5 +1,6 @@
 package com.jellypudding.offlineclient.gui;
 
+import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.hud.HudElement;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.Defaults;
@@ -22,6 +23,29 @@ public record SettingBlock(Object owner, String name, List<Setting<?>> settings,
     public static SettingBlock of(HudElement element) {
         return new SettingBlock(element, element.getName(), element.getOptions(), null,
             "The switch stays as it is.");
+    }
+
+    public String about() {
+        return owner instanceof Module module ? module.getDescription() : ((HudElement) owner).getDescription();
+    }
+
+    // False for a module that is never switched on such as the ClickGUI.
+    public boolean switches() {
+        return !(owner instanceof Module module) || module.isTogglable();
+    }
+
+    public boolean isOn() {
+        return owner instanceof Module module ? module.isEnabled() : ((HudElement) owner).isActive();
+    }
+
+    public void flip() {
+        if (owner instanceof Module module) {
+            module.toggle();
+        } else {
+            HudElement element = (HudElement) owner;
+            element.setActive(!element.isActive());
+            OfflineClient.INSTANCE.getConfigManager().saveSoon();
+        }
     }
 
     // Only the key of a module that switches on and off can be a held one.

@@ -25,7 +25,7 @@ public final class Blur extends Module {
     private final BoolSetting ownMenus = new BoolSetting("Own menus",
         "Blurs behind the ClickGUI and the other menus of this client.", true);
     private final BoolSetting inventories = new BoolSetting("Inventories",
-        "Blurs behind your inventory and chests and every other container.", true);
+        "Blurs behind your inventory and chests and every other container.", false);
     private final BoolSetting chat = new BoolSetting("Chat",
         "Blurs behind the chat box.", false);
     private final BoolSetting others = new BoolSetting("Other screens",
@@ -43,6 +43,11 @@ public final class Blur extends Module {
     }
 
     @Override
+    public boolean enabledByDefault() {
+        return true;
+    }
+
+    @Override
     protected void onDisable() {
         level = 0;
     }
@@ -57,7 +62,7 @@ public final class Blur extends Module {
         float step = fadeTime.getInt() == 0 ? 1 : (now - lastFrame) / (float) fadeTime.getInt();
         lastFrame = now;
         float target = wants(mc.gui.screen()) ? 1 : 0;
-        level = Math.clamp(level + Math.copySign(Math.min(step, 1), target - level), 0, 1);
+        level = target > level ? Math.min(target, level + step) : Math.max(target, level - step);
         if (level == target && target == 0) {
             return vanilla;
         }

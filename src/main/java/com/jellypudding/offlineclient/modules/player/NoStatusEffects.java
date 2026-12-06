@@ -7,6 +7,7 @@ import com.jellypudding.offlineclient.module.Category;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.RegistryListSetting;
+import com.jellypudding.offlineclient.util.OwnId;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -39,9 +40,6 @@ public final class NoStatusEffects extends Module {
 
     private final AtomicInteger blocked = new AtomicInteger();
 
-    // Read on the network thread and written on the main thread.
-    private volatile int localId = -1;
-
     private boolean particlesHidden;
 
     public NoStatusEffects() {
@@ -60,7 +58,6 @@ public final class NoStatusEffects extends Module {
     @Override
     protected void onEnable() {
         blocked.set(0);
-        localId = mc.player == null ? -1 : mc.player.getId();
     }
 
     @Override
@@ -68,12 +65,10 @@ public final class NoStatusEffects extends Module {
         if (particlesHidden) {
             restoreParticles();
         }
-        localId = -1;
     }
 
     @Subscribe
     private void onTick(TickEvent event) {
-        localId = mc.player.getId();
         if (hideParticles.isOn()) {
             clearParticles();
         } else if (particlesHidden) {
@@ -130,7 +125,7 @@ public final class NoStatusEffects extends Module {
         if (!(event.getPacket() instanceof ClientboundUpdateMobEffectPacket packet)) {
             return;
         }
-        if (selfOnly.isOn() && packet.getEntityId() != localId) {
+        if (selfOnly.isOn() && !OwnId.is(packet.getEntityId())) {
             return;
         }
         if (isBlocked(packet.getEffect())) {

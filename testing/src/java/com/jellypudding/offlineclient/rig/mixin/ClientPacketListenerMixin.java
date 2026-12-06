@@ -1,6 +1,7 @@
 package com.jellypudding.offlineclient.rig.mixin;
 
 import com.jellypudding.offlineclient.rig.core.Heard;
+import com.jellypudding.offlineclient.rig.core.JoinGap;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundCooldownPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
@@ -22,5 +23,12 @@ public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleLogin", at = @At("TAIL"))
     private void rigJoined(ClientboundLoginPacket packet, CallbackInfo ci) {
         Heard.joined();
+    }
+
+    // The first thing the game does with the player it has just made. The id comes a few lines on.
+    @Inject(method = "handleLogin", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/player/LocalPlayer;setYRot(F)V"))
+    private void rigMadePlayer(ClientboundLoginPacket packet, CallbackInfo ci) {
+        JoinGap.reached(packet.playerId());
     }
 }

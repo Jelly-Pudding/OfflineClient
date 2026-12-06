@@ -154,7 +154,7 @@ public final class Notice {
     // The same with the distance given. A find that stands for a chunk is measured across
     // the ground.
     public static String away(double distance, Vec3 from, Vec3 to) {
-        return Math.round(distance) + " blocks " + Bearing.between(from, to).compass();
+        return Tally.blocks(distance) + " " + Bearing.between(from, to).compass();
     }
 
     private void chat(String what, String away, BlockPos pos, String dimension, int more) {

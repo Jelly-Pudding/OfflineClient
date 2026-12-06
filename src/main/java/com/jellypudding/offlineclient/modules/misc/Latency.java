@@ -330,6 +330,7 @@ public final class Latency extends Module {
             }
             if (!event.isCancelled()) {
                 ((Packet<ClientGamePacketListener>) event.getPacket()).handle(OfflineClient.MC.getConnection());
+                PacketUtil.handled(event.getPacket());
             }
             if (!PacketUtil.inPlay()) {
                 forget();

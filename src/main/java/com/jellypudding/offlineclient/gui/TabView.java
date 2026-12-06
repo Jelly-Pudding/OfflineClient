@@ -346,11 +346,7 @@ public final class TabView {
         renderRows(context, font, rowX, viewTop, view, rowW, mouseX, mouseY);
         context.disableScissor();
 
-        if (full > view) {
-            int trackX = ScrollBar.trackX(rowX, rowRoom());
-            scrollBar.render(context, trackX, viewTop, view, full,
-                ScrollBar.isOverTrack(mouseX, mouseY, trackX, viewTop, view));
-        }
+        scrollBar.render(context, rowX, rowRoom(), viewTop, view, full, mouseX, mouseY);
         int footerY = viewTop + view;
         for (String line : footerLines()) {
             if (footerY + LINE > top + drawn) {
@@ -551,9 +547,7 @@ public final class TabView {
         int full = contentHeight();
         int view = viewHeight();
         int viewTop = rowsTop();
-        int trackX = ScrollBar.trackX(rowX, rowRoom());
-        if (full > view && ScrollBar.isOverTrack(mx, my, trackX, viewTop, view)) {
-            scrollBar.beginDrag((int) my);
+        if (scrollBar.press(mx, my, rowX, rowRoom(), viewTop, view, full)) {
             return true;
         }
         // The pad above and below the strip belongs to no row.

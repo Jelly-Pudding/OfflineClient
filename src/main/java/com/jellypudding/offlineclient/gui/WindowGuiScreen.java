@@ -28,6 +28,8 @@ public final class WindowGuiScreen extends GuiScreenBase {
     private static final int ARROW_ZONE = 18;
     private static final int PILL_WIDTH = 22;
     private static final int PILL_HEIGHT = 10;
+    // A wider block would put a switch a long way from its name.
+    private static final int BLOCK_WIDTH = 260;
 
     private static final String FAVOURITES = "Favourites";
     private static final String ENABLED = "Enabled";
@@ -261,7 +263,11 @@ public final class WindowGuiScreen extends GuiScreenBase {
         if (!expanded.contains(module.getName())) {
             return MODULE_ROW;
         }
-        return MODULE_ROW + SettingWidget.blockHeight(SettingBlock.of(module));
+        return MODULE_ROW + SettingWidget.blockHeight(SettingBlock.of(module), settings);
+    }
+
+    private static int blockWidth(int rowWidth) {
+        return Math.min(rowWidth, BLOCK_WIDTH);
     }
 
     private int totalHeight() {
@@ -318,7 +324,6 @@ public final class WindowGuiScreen extends GuiScreenBase {
         int h = contentHeight();
         int w = listWidth();
         int total = totalHeight();
-        boolean overflow = total > h;
         int rowW = ScrollBar.rowWidth(w, total, h);
 
         scrollBar.update(mouseY, total, h);
@@ -327,7 +332,8 @@ public final class WindowGuiScreen extends GuiScreenBase {
         context.guiRenderState.up();
 
         boolean mouseInView = SettingWidget.isOver(mouseX, mouseY, x, top, rowW, h);
-        drag.follow(SettingWidget.blockContentX(x), SettingWidget.blockContentWidth(rowW), mouseX, mouseY);
+        drag.follow(SettingWidget.blockContentX(x), SettingWidget.blockContentWidth(blockWidth(rowW)), mouseX,
+            mouseY);
 
         context.enableScissor(x, top, x + rowW, top + h);
         int rowY = top - scrollBar.getOffset();
@@ -346,11 +352,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
         }
         context.disableScissor();
 
-        if (overflow) {
-            int trackX = ScrollBar.trackX(x, w);
-            scrollBar.render(context, trackX, top, h, total,
-                ScrollBar.isOverTrack(mouseX, mouseY, trackX, top, h));
-        }
+        scrollBar.render(context, x, w, top, h, total, mouseX, mouseY);
     }
 
     private void renderModule(GuiGraphicsExtractor context, Font font, Module module,
@@ -361,11 +363,8 @@ public final class WindowGuiScreen extends GuiScreenBase {
         int rowH = MODULE_ROW - 2;
         int rowTop = y + 1;
 
-        int bg = on
-            ? GuiTheme.accentOn(GuiTheme.bgRow(), hovered ? 0.42f : 0.26f)
-            : (hovered ? GuiTheme.bgRowHover() : GuiTheme.bgRow());
         RenderUtil.roundedRect(context, x + 2, rowTop, x + w - 2, rowTop + rowH,
-            GuiTheme.CORNER, bg);
+            GuiTheme.CORNER, GuiTheme.rowFill(on, hovered ? 1 : 0));
         context.guiRenderState.up();
         if (on) {
             RenderUtil.roundedRect(context, x + 2, rowTop, x + 4, rowTop + rowH, 1,
@@ -398,9 +397,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
 
         if (module.isTogglable()) {
             int pillTop = y + (MODULE_ROW - PILL_HEIGHT) / 2;
-            RenderUtil.toggle(context, pillLeft, pillTop, PILL_WIDTH, PILL_HEIGHT, on,
-                GuiTheme.GREEN, GuiTheme.bgSetting(),
-                on ? 0xFF0B2415 : (hovered ? GuiTheme.text() : GuiTheme.textDim()));
+            GuiTheme.switchPill(context, pillLeft, pillTop, PILL_WIDTH, PILL_HEIGHT, on);
         }
         RenderUtil.chevron(context, x + w - 14, y + (MODULE_ROW - RenderUtil.CHEVRON_HEIGHT) / 2, !open,
             hovered ? GuiTheme.text() : GuiTheme.textDim());
@@ -409,7 +406,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
             description = ResetMarks.withCount(module.getDescription(), changed);
         }
         if (open) {
-            SettingWidget.renderBlock(context, block, x, y + MODULE_ROW, w,
+            SettingWidget.renderBlock(context, block, x, y + MODULE_ROW, blockWidth(w),
                 mouseX, mouseY, hoverAllowed, settings);
         }
     }
@@ -455,12 +452,9 @@ public final class WindowGuiScreen extends GuiScreenBase {
         }
         refreshListed();
         int total = totalHeight();
-        boolean overflow = total > h;
         int rowW = ScrollBar.rowWidth(w, total, h);
 
-        int trackX = ScrollBar.trackX(x, w);
-        if (overflow && ScrollBar.isOverTrack(mx, my, trackX, top, h)) {
-            scrollBar.beginDrag((int) my);
+        if (scrollBar.press(mx, my, x, w, top, h, total)) {
             return true;
         }
 
@@ -473,7 +467,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
                 return true;
             }
             if (my >= rowY + MODULE_ROW && my < rowY + rowH) {
-                SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, rowY + MODULE_ROW, rowW,
+                SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, rowY + MODULE_ROW, blockWidth(rowW),
                     button, settings, drag);
                 return true;
             }

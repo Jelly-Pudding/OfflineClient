@@ -46,7 +46,7 @@ public final class ScrollBar {
         return total > view ? width - GuiTheme.SCROLL_GUTTER : width;
     }
 
-    public static int trackX(int x, int width) {
+    private static int trackX(int x, int width) {
         return x + width - GuiTheme.SCROLLBAR;
     }
 
@@ -62,26 +62,34 @@ public final class ScrollBar {
         offset = clamp(offset, total, view);
     }
 
-    public void beginDrag(int mouseY) {
+    // True when the press took hold of the bar of a list this wide.
+    public boolean press(double mx, double my, int x, int width, int top, int view, int total) {
+        if (total <= view || !isOverTrack(mx, my, trackX(x, width), top, view)) {
+            return false;
+        }
         dragging = true;
-        dragStartY = mouseY;
+        dragStartY = (int) my;
         dragStartOffset = offset;
+        return true;
     }
 
     public void release() {
         dragging = false;
     }
 
-    public static boolean isOverTrack(double mx, double my, int trackX, int top, int view) {
+    private static boolean isOverTrack(double mx, double my, int trackX, int top, int view) {
         return mx >= trackX - GRAB && mx < trackX + GuiTheme.SCROLLBAR
             && my >= top && my < top + view;
     }
 
-    public void render(GuiGraphicsExtractor context, int trackX, int top, int view, int total,
-                       boolean hovered) {
+    // Down the right edge of a list this wide. Nothing is drawn whilst the whole list shows.
+    public void render(GuiGraphicsExtractor context, int x, int width, int top, int view, int total,
+                       int mouseX, int mouseY) {
         if (view <= 0 || total <= view) {
             return;
         }
+        int trackX = trackX(x, width);
+        boolean hovered = isOverTrack(mouseX, mouseY, trackX, top, view);
         int right = trackX + GuiTheme.SCROLLBAR;
         RenderUtil.roundedRect(context, trackX, top, right, top + view, 2, GuiTheme.SCROLL_TRACK);
         context.guiRenderState.up();

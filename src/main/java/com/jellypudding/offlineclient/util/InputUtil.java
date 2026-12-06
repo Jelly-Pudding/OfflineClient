@@ -31,6 +31,7 @@ public final class InputUtil {
     private static final int UNDO_LETTER = 'z';
 
     private static final BitSet HELD_BUTTONS = new BitSet();
+    private static int buttonPresses;
     private static boolean ownUse;
 
     // The game sets the right click delay on every use and counts it down once a tick.
@@ -80,10 +81,27 @@ public final class InputUtil {
         if (button > 0) {
             HELD_BUTTONS.set(button, down);
         }
+        if (down) {
+            buttonPresses++;
+        }
     }
 
     public static boolean buttonDown(int button) {
         return HELD_BUTTONS.get(button);
+    }
+
+    public static boolean leftDown() {
+        return buttonDown(InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    public static boolean anyButtonDown() {
+        return !HELD_BUTTONS.isEmpty();
+    }
+
+    // Goes up by one with every press. Whoever looks once a frame still learns of a click that
+    // came and went in between.
+    public static int buttonPresses() {
+        return buttonPresses;
     }
 
     // A button let go outside the window sends no release. Without the window none is held.

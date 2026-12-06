@@ -126,10 +126,16 @@ public final class Stage {
         boolean away = rig.ask(mc -> mc.player.position().distanceTo(Vec3.atBottomCenterOf(home)) > AT_HOME
             || mc.player.getYRot() != FACING || mc.player.getXRot() != 0);
         if (away) {
-            world.teleport(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, FACING, 0);
+            takeHome(world);
         } else {
             rig.ticks(1);
         }
+    }
+
+    // A case may end in the air. A plain move would let the server pay out the drop it has counted
+    // by then on the stage and the next case would begin hurt or dead.
+    private void takeHome(World world) {
+        world.land(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, FACING, 0);
     }
 
     // The server lets go of land nobody stands near and of all that is on it. That happens a
@@ -146,7 +152,7 @@ public final class Stage {
         if (world.attempt(held)) {
             return;
         }
-        world.teleport(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, FACING, 0);
+        takeHome(world);
         for (int waited = 0; !world.attempt(held); waited++) {
             if (waited >= LAND_TICKS) {
                 throw new RigFailure("The server never loaded the land round the stage");

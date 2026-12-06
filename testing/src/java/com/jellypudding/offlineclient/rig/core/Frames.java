@@ -37,6 +37,7 @@ public final class Frames {
     }
 
     private static final String TEXT_LIST = ".txt";
+    private static final String GLANCE = "glance";
     private static final String UNSAFE = "[^a-z0-9_.]+";
     private static final int RESIZE_TICKS = 3;
 
@@ -71,22 +72,42 @@ public final class Frames {
 
     // A picture of the game as it is this moment. It joins the result of the running case.
     public Path shot(String name) {
-        int[] size = rig.ask(mc -> new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()});
-        Path picture = rig.context().takeScreenshot(TestScreenshotOptions.of(fileName(name))
-            .withDestinationDir(rig.results().shots()).withSize(size[0], size[1]));
+        Path picture = picture(fileName(name), rig.results().shots());
         rig.addShot(rig.results().out().relativize(picture).toString().replace('\\', '/'));
         return picture;
+    }
+
+    private Path picture(String file, Path folder) {
+        int[] size = rig.ask(mc -> new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()});
+        return rig.context().takeScreenshot(TestScreenshotOptions.of(file).withDestinationDir(folder)
+            .withSize(size[0], size[1]));
     }
 
     // A picture together with every text and plain rectangle the interface drew for it. The
     // texts are also written to a file beside the picture.
     public Frame capture(String name) {
         FrameTap.arm();
-        Path picture = shot(name);
-        Frame frame = rig.ask(mc -> new Frame(picture, read(FrameTap.taken()), mc.getWindow().getGuiScaledWidth(),
-            mc.getWindow().getGuiScaledHeight()));
+        Frame frame = frame(shot(name));
         writeTexts(frame);
         return frame;
+    }
+
+    // What a frame draws with no picture kept. A sweep over hundreds of states would fill the
+    // disk with pictures nobody looks at.
+    public Frame glance() {
+        FrameTap.arm();
+        Frame frame = frame(picture(GLANCE, rig.results().out()));
+        try {
+            Files.deleteIfExists(frame.picture());
+        } catch (IOException e) {
+            throw new RigFailure("The picture of a glance could not be taken away at " + frame.picture(), e);
+        }
+        return frame;
+    }
+
+    private Frame frame(Path picture) {
+        return rig.ask(mc -> new Frame(picture, read(FrameTap.taken()), mc.getWindow().getGuiScaledWidth(),
+            mc.getWindow().getGuiScaledHeight()));
     }
 
     // A picture together with every entity the world of that frame showed.

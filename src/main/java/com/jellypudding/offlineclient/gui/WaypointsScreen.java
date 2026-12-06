@@ -19,6 +19,7 @@ import com.jellypudding.offlineclient.setting.Setting;
 import com.jellypudding.offlineclient.setting.TextSetting;
 import com.jellypudding.offlineclient.util.BlockUtil;
 import com.jellypudding.offlineclient.util.Dimension;
+import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.RenderUtil;
 import com.jellypudding.offlineclient.util.SearchRank;
@@ -205,18 +206,14 @@ public final class WaypointsScreen extends ListWindow {
             text.append(SEPARATOR).append(ServerInfo.dimensionName(waypoint.dimension()));
         }
         if (row.here()) {
-            text.append(SEPARATOR).append(blocks(row.distance()));
+            text.append(SEPARATOR).append(Tally.blocks(row.distance()));
         }
         Near rule = Modules.get(Waypoints.class).resolved(waypoint).near();
         if (rule.acts()) {
             text.append(SEPARATOR).append(rule.action() == Action.HIDE ? "hides" : "removes")
-                .append(" itself within ").append(blocks(rule.distance()));
+                .append(" itself within ").append(Tally.blocks(rule.distance()));
         }
         return text.toString();
-    }
-
-    private static String blocks(double distance) {
-        return Tally.counted(Math.clamp(Math.round(distance), 0, Integer.MAX_VALUE), "block");
     }
 
     @Override
@@ -305,7 +302,7 @@ public final class WaypointsScreen extends ListWindow {
     }
 
     private int editHeight() {
-        return SettingWidget.blockHeight(editor.block) + 2 * EDIT_PAD;
+        return SettingWidget.blockHeight(editor.block, host) + 2 * EDIT_PAD;
     }
 
     private int editTop() {
@@ -328,10 +325,7 @@ public final class WaypointsScreen extends ListWindow {
         context.enableScissor(x, top, x + w, top + h);
         SettingWidget.renderBlock(context, editor.block, x, editTop(), rowW, mouseX, mouseY, inView, host);
         context.disableScissor();
-        if (total > h) {
-            int trackX = ScrollBar.trackX(x, w);
-            editScroll.render(context, trackX, top, h, total, ScrollBar.isOverTrack(mouseX, mouseY, trackX, top, h));
-        }
+        editScroll.render(context, x, w, top, h, total, mouseX, mouseY);
     }
 
     @Override
@@ -388,12 +382,9 @@ public final class WaypointsScreen extends ListWindow {
         if (!SettingWidget.isOver(mx, my, x, top, listWidth(), h)) {
             return false;
         }
-        int trackX = ScrollBar.trackX(x, listWidth());
-        if (editHeight() > h && ScrollBar.isOverTrack(mx, my, trackX, top, h)) {
-            editScroll.beginDrag((int) my);
-            return true;
+        if (!editScroll.press(mx, my, x, listWidth(), top, h, editHeight())) {
+            SettingWidget.clickBlock(editor.block, mx, my, x, editTop(), editWidth(), pressedButton, host, drag);
         }
-        SettingWidget.clickBlock(editor.block, mx, my, x, editTop(), editWidth(), pressedButton, host, drag);
         return true;
     }
 
@@ -469,8 +460,7 @@ public final class WaypointsScreen extends ListWindow {
         }
         int total = editHeight();
         int view = contentHeight();
-        if (!OfflineClient.MC.mouseHandler.isLeftPressed()
-            && SettingWidget.isOver(mx, my, listX(), contentTop(), listWidth(), view)) {
+        if (!InputUtil.leftDown() && SettingWidget.isOver(mx, my, listX(), contentTop(), listWidth(), view)) {
             editScroll.scroll(ScrollBar.wheelDelta(scrollY, total, view), total, view);
             return true;
         }

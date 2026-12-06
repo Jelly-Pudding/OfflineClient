@@ -2,7 +2,6 @@ package com.jellypudding.offlineclient.modules.render;
 
 import com.jellypudding.offlineclient.config.WaypointStore;
 import com.jellypudding.offlineclient.event.Subscribe;
-import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
 import com.jellypudding.offlineclient.event.events.Render2DEvent;
 import com.jellypudding.offlineclient.event.events.Render3DEvent;
 import com.jellypudding.offlineclient.event.events.TickEvent;
@@ -23,18 +22,16 @@ import com.jellypudding.offlineclient.util.ServerInfo;
 import com.jellypudding.offlineclient.util.WorldWatch;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 
 public final class LogoutSpots extends Module {
@@ -80,9 +77,8 @@ public final class LogoutSpots extends Module {
     // Kept even after a player walks out of view. The least recently seen player
     // drops when the store fills up.
     private final Map<UUID, Spot> lastSeen = new BoundedMap<>(MAX_TRACKED, true);
-    // Filled from the network thread and handled on the next tick.
-    private final Queue<UUID> loggedOut = new ConcurrentLinkedQueue<>();
-    private final Queue<UUID> returned = new ConcurrentLinkedQueue<>();
+    // Who was on the tab list a tick ago. Whoever of them is gone from it now has left.
+    private Set<UUID> listed = Set.of();
     private final Map<UUID, Spot> spots = new BoundedMap<>(MAX_SPOTS);
     private final WorldWatch world = new WorldWatch();
     private int ticks;
@@ -105,6 +101,7 @@ public final class LogoutSpots extends Module {
     protected void onEnable() {
         if (inGame()) {
             world.accept();
+            listed = online();
             snapshot();
         }
     }
@@ -117,21 +114,8 @@ public final class LogoutSpots extends Module {
 
     private void clear() {
         lastSeen.clear();
-        loggedOut.clear();
-        returned.clear();
+        listed = Set.of();
         spots.clear();
-    }
-
-    @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
-        if (event.getPacket() instanceof ClientboundPlayerInfoRemovePacket remove) {
-            loggedOut.addAll(remove.profileIds());
-        } else if (event.getPacket() instanceof ClientboundPlayerInfoUpdatePacket update
-            && update.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)) {
-            for (ClientboundPlayerInfoUpdatePacket.Entry entry : update.entries()) {
-                returned.add(entry.profileId());
-            }
-        }
     }
 
     @Subscribe
@@ -141,22 +125,27 @@ public final class LogoutSpots extends Module {
         }
         ticks++;
 
-        UUID id;
-        while ((id = returned.poll()) != null) {
-            spots.remove(id);
-        }
-        while ((id = loggedOut.poll()) != null) {
+        Set<UUID> online = online();
+        spots.keySet().removeIf(online::contains);
+        for (UUID id : listed) {
+            if (online.contains(id)) {
+                continue;
+            }
             Spot spot = lastSeen.get(id);
-            if (spot != null && mc.getConnection() != null
-                && mc.getConnection().getPlayerInfo(id) == null) {
+            if (spot != null) {
                 spots.put(id, spot.loggedOutNow());
                 if (saveWaypoints.isOn() && ticks - spot.seenTick() <= IN_VIEW_TICKS) {
                     saveWaypoint(spot);
                 }
             }
         }
+        listed = online;
         forgetOld();
         snapshot();
+    }
+
+    private Set<UUID> online() {
+        return new HashSet<>(mc.player.connection.getOnlinePlayerIds());
     }
 
     // A block another waypoint already marks gets no second one.

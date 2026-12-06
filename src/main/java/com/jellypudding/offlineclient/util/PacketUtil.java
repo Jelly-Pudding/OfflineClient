@@ -1,11 +1,13 @@
 package com.jellypudding.offlineclient.util;
 
 import com.jellypudding.offlineclient.OfflineClient;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -32,6 +34,15 @@ public final class PacketUtil {
     public static boolean inPlay() {
         ClientPacketListener listener = OfflineClient.MC.getConnection();
         return listener != null && listener.getConnection().getPacketListener() == listener;
+    }
+
+    // Tells the modules that the game has handled a packet. A bundle is told packet by packet.
+    public static void handled(Packet<?> packet) {
+        if (packet instanceof ClientboundBundlePacket bundle) {
+            bundle.subPackets().forEach(PacketUtil::handled);
+        } else {
+            OfflineClient.INSTANCE.getEventBus().post(new PacketHandledEvent(packet));
+        }
     }
 
     // A click on an anvil already down makes the server open its repair menu. Closing it on

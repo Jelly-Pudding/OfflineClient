@@ -150,6 +150,20 @@ public final class PaperWorld extends World {
         quietly("probe slot " + player() + " " + slot);
     }
 
+    // The server takes both lines in one go. Until the game answers the move it counts nothing
+    // the player sends.
+    @Override
+    public void land(double x, double y, double z, float yaw, float pitch) {
+        quietly(move(x, y, z, yaw, pitch), landed(player()));
+        arrive();
+    }
+
+    // The console line that makes the server forget the drop it has counted for a player. It goes
+    // straight behind the line that moves the player.
+    static String landed(String name) {
+        return "probe land " + name;
+    }
+
     @Override
     public String blockAt(BlockPos pos) {
         return server.block(pos.getX(), pos.getY(), pos.getZ());

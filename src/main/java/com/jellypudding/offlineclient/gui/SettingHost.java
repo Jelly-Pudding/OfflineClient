@@ -35,6 +35,8 @@ public final class SettingHost implements SettingWidget.Host {
     // and has to be eaten.
     private boolean eatNextChar;
 
+    private Setting<?> opened;
+
     public SettingHost(Screen owner, Consumer<String> tooltips) {
         this.owner = owner;
         this.tooltips = tooltips;
@@ -48,6 +50,16 @@ public final class SettingHost implements SettingWidget.Host {
     @Override
     public boolean isBinding(KeybindSetting setting) {
         return bindingTarget == setting;
+    }
+
+    @Override
+    public boolean isOpen(Setting<?> setting) {
+        return opened == setting;
+    }
+
+    @Override
+    public void toggleOpen(Setting<?> setting) {
+        opened = opened == setting ? null : setting;
     }
 
     @Override

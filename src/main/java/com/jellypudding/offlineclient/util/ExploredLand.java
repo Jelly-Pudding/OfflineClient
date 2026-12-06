@@ -4,7 +4,7 @@ import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.event.Subscribe;
 import com.jellypudding.offlineclient.event.events.ChunkDataEvent;
 import com.jellypudding.offlineclient.event.events.ClientTickEvent;
-import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 
@@ -71,7 +71,7 @@ public final class ExploredLand {
     }
 
     @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
+    private void onPacketHandled(PacketHandledEvent event) {
         terrain.noteChange(event.getPacket());
     }
 

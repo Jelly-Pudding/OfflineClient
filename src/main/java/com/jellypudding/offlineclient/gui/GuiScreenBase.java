@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.modules.misc.ClickGuiModule;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
+import com.jellypudding.offlineclient.util.InputUtil;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.Tally;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -103,7 +104,7 @@ public abstract class GuiScreenBase extends ScaledScreen {
     // under whatever it holds.
     @Override
     public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (OfflineClient.MC.mouseHandler.isLeftPressed()) {
+        if (InputUtil.leftDown()) {
             return true;
         }
         return scrollGui(toView(mouseX), toView(mouseY), scrollY)

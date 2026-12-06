@@ -15,6 +15,7 @@ import com.jellypudding.offlineclient.setting.TextSetting;
 import com.jellypudding.offlineclient.util.BlockUtil;
 import com.jellypudding.offlineclient.util.ChatSender;
 import com.jellypudding.offlineclient.util.HurtReport;
+import com.jellypudding.offlineclient.util.OwnId;
 import com.jellypudding.offlineclient.util.PlayerAlarm;
 import com.jellypudding.offlineclient.util.ServerInfo;
 import com.jellypudding.offlineclient.util.TextLines;
@@ -181,7 +182,7 @@ public final class Webhook extends Module {
     }
 
     private void died(ClientboundPlayerCombatKillPacket death) {
-        if (!deaths.isOn() || mc.player == null || death.playerId() != mc.player.getId()) {
+        if (!deaths.isOn() || mc.player == null || !OwnId.is(death.playerId())) {
             return;
         }
         String cause = death.message().getString(MOST_CHARS).replace('\n', ' ').trim();

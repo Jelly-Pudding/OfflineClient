@@ -28,6 +28,7 @@ import com.jellypudding.offlineclient.util.RenderUtil;
 import com.jellypudding.offlineclient.util.RepostGate;
 import com.jellypudding.offlineclient.util.ServerInfo;
 import com.jellypudding.offlineclient.util.ServerWatch;
+import com.jellypudding.offlineclient.util.Tally;
 import com.jellypudding.offlineclient.util.TrackedPlace;
 import com.jellypudding.offlineclient.util.WorldWatch;
 import net.minecraft.core.BlockPos;
@@ -550,7 +551,7 @@ public final class Eavesdrop extends Module implements FindSource, Leak.Source {
             return;
         }
         String detail = origin.exact != null ? "exact"
-            : "give or take " + Math.round(place.radius()) + " blocks" + (origin.home == null ? " in any dimension" : "");
+            : "give or take " + Tally.blocks(place.radius()) + (origin.home == null ? " in any dimension" : "");
         origin.tracked.log(finds, keptIn(origin), spotOf(origin, place), origin.kind.label.toLowerCase(Locale.ROOT),
             detail, now);
     }

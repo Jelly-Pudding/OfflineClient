@@ -2,7 +2,6 @@ package com.jellypudding.offlineclient.gui;
 
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.render.ClientFonts;
-import com.jellypudding.offlineclient.util.RenderUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,17 +19,16 @@ public final class TabScreen extends ScaledScreen {
     private static final int BACK_WIDTH = 44;
     private static final int BACK_HEIGHT = 14;
     private static final int BACK_INSET = 6;
-    private static final int TOOLTIP_WIDTH = 200;
 
     private final Screen parent;
     private final TextInput textInput = new TextInput(this);
     private final TabView view;
-    private String tooltip;
+    private final HoverTip tip = new HoverTip();
 
     public TabScreen(Screen parent, String title, TabView.Source source) {
         super(Component.literal(title));
         this.parent = parent;
-        view = new TabView(source, tip -> tooltip = tip);
+        view = new TabView(source, tip::say);
     }
 
     private static boolean overBack(double mx, double my) {
@@ -48,15 +46,12 @@ public final class TabScreen extends ScaledScreen {
         int mouseX = (int) pointerX;
         int mouseY = (int) pointerY;
         Font font = ClientFonts.gui();
-        tooltip = null;
+        tip.clear();
         context.centeredText(font, getTitle(), viewWidth() / 2, TITLE_TOP, GuiTheme.accentText());
         GuiTheme.button(context, font, BACK_INSET, BACK_INSET, BACK_WIDTH, BACK_HEIGHT, "back",
             overBack(mouseX, mouseY), true);
         view.render(context, viewWidth(), viewHeight(), BOX_TOP, mouseX, mouseY);
-        if (tooltip != null && !tooltip.isEmpty()) {
-            RenderUtil.tooltip(context, font, RenderUtil.wrap(font, tooltip, TOOLTIP_WIDTH), mouseX, mouseY,
-                viewWidth(), viewHeight(), GuiTheme.bgTooltip(), GuiTheme.text());
-        }
+        tip.render(context, font, mouseX, mouseY, viewWidth(), viewHeight());
     }
 
     @Override

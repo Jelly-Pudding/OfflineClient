@@ -21,6 +21,7 @@ import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.Setting;
+import com.jellypudding.offlineclient.util.Notice;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -141,6 +142,7 @@ public final class TypedSuite implements Suite {
         cases.add(Case.of("A save still lands whilst another program holds the old file for a moment",
             TypedSuite::heldSave));
         cases.add(Case.of("A number of one is written with one of its unit", each -> unitOfOne(each, modules)));
+        cases.add(Case.of("A place one block off is written with one block", TypedSuite::blockOfOne));
         Stage[] standsOn = new Stage[1];
         for (Module module : modules) {
             boolean numbered = module.allSettings().stream().anyMatch(setting -> setting instanceof NumberSetting);
@@ -357,6 +359,15 @@ public final class TypedSuite implements Suite {
             + unsound.subList(0, Math.min(MOST_TOLD, unsound.size())));
     }
 
+    // The words a finder and the inspector and the lists share for how far off a place lies.
+    private static void blockOfOne(Rig rig) {
+        String one = Notice.away(1, Vec3.ZERO, new Vec3(0, 0, 1));
+        String two = Notice.away(2, Vec3.ZERO, new Vec3(0, 0, 2));
+        rig.note("One block off reads " + one + ". Two blocks off read " + two);
+        rig.expect(one.startsWith("1 block "), "One block off reads " + one);
+        rig.expect(two.startsWith("2 blocks "), "Two blocks off read " + two);
+    }
+
     // Every number setting is put to one and to two where it takes them. One block and two blocks.
     private static void unitOfOne(Rig rig, List<Module> modules) {
         Set<String> ones = new TreeSet<>();
@@ -467,7 +478,7 @@ public final class TypedSuite implements Suite {
     // seed plays the same hand every run.
     private static void blindHand(Rig rig, String opens, String style) {
         World world = rig.world();
-        world.command("effect give " + world.player() + " resistance 600 4 true");
+        world.command(World.hardy(world.player()));
         rig.client().set("ClickGUI", "Style", style);
         Random random = new Random(BLIND_SEED);
         Deque<String> lately = new ArrayDeque<>();
@@ -581,7 +592,7 @@ public final class TypedSuite implements Suite {
         World world = rig.world();
         BlockPos home = stage.home();
         Vec3 start = Vec3.atBottomCenterOf(home);
-        world.command("effect give " + world.player() + " resistance 600 4 true");
+        world.command(World.hardy(world.player()));
         List<String> heldUp = new ArrayList<>();
         for (boolean high : List.of(true, false)) {
             String where = high ? TIMES + " times the slider" : "the least they take";

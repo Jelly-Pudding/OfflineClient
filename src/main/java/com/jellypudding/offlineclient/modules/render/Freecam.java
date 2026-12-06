@@ -22,6 +22,7 @@ import com.jellypudding.offlineclient.util.ChatUtil;
 import com.jellypudding.offlineclient.util.ChunkRebuild;
 import com.jellypudding.offlineclient.util.EntityUtil;
 import com.jellypudding.offlineclient.util.InputUtil;
+import com.jellypudding.offlineclient.util.OwnId;
 import com.jellypudding.offlineclient.util.RotationManager;
 import com.jellypudding.offlineclient.util.RotationPriority;
 import net.minecraft.client.CameraType;
@@ -172,7 +173,7 @@ public final class Freecam extends Module implements AwayView {
     @Subscribe
     private void onPacketReceive(PacketReceiveEvent event) {
         if (event.getPacket() instanceof ClientboundPlayerCombatKillPacket packet) {
-            if (disableOnDeath.isOn() && mc.player != null && packet.playerId() == mc.player.getId()) {
+            if (disableOnDeath.isOn() && OwnId.is(packet.playerId())) {
                 stopReason = "you died";
             }
         } else if (event.getPacket() instanceof ClientboundRespawnPacket) {

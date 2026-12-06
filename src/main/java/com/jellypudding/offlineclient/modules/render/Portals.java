@@ -1,7 +1,7 @@
 package com.jellypudding.offlineclient.modules.render;
 
 import com.jellypudding.offlineclient.event.Subscribe;
-import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.event.events.Render3DEvent;
 import com.jellypudding.offlineclient.event.events.TickEvent;
 import com.jellypudding.offlineclient.module.Category;
@@ -115,7 +115,7 @@ public final class Portals extends Module {
     }
 
     @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
+    private void onPacketHandled(PacketHandledEvent event) {
         scanner.markChanged(event.getPacket());
     }
 

@@ -94,7 +94,7 @@ public final class Duo {
     public void partnerHome() {
         rig.world().quietly(List.of("gamemode survival " + Partner.NAME, "clear " + Partner.NAME,
             "effect clear " + Partner.NAME, "effect give " + Partner.NAME + " instant_health 1 20 true",
-            "tp " + Partner.NAME + " " + PARTNER_SPOT));
+            "tp " + Partner.NAME + " " + PARTNER_SPOT, PaperWorld.landed(Partner.NAME)));
         partner.ask("defaults");
         partner.ask("ticks", Integer.toString(SEEN_TICKS));
     }
@@ -104,7 +104,7 @@ public final class Duo {
     public void partnerInReach(boolean hardy) {
         List<String> lines = new ArrayList<>(List.of(WALL_BEHIND, "tp " + Partner.NAME + " " + IN_REACH_SPOT));
         if (hardy) {
-            lines.add("effect give " + Partner.NAME + " resistance 600 4 true");
+            lines.add(World.hardy(Partner.NAME));
         }
         rig.world().quietly(lines);
         partner.ask("ticks", Integer.toString(SEEN_TICKS));

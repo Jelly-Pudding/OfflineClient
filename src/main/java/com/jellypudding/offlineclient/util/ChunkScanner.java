@@ -22,7 +22,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -120,16 +119,13 @@ public final class ChunkScanner<T> {
     }
 
     private final int reach;
-    // A block changed this close to a chunk border also rescans the chunk across it. Read on the
-    // network thread.
-    private volatile int border;
+    // A block changed this close to a chunk border also rescans the chunk across it.
+    private int border;
     private final Map<ChunkPos, List<T>> results = new HashMap<>();
     private final Map<ChunkPos, Future<List<T>>> pending = new HashMap<>();
     private final Set<ChunkPos> partial = new HashSet<>();
-    // Filled from the network thread.
-    private final Set<ChunkPos> changed = ConcurrentHashMap.newKeySet();
-    // Changes seen last tick. The game applies a packet after the scanner sees it.
-    private Set<ChunkPos> due = new HashSet<>();
+    // Chunks the server changed since the last update.
+    private final Set<ChunkPos> changed = new HashSet<>();
     private List<T> collected = List.of();
     private boolean stale;
     // A rejoin and a dimension change both hand out a new world. Scans of the last one are dropped.
@@ -169,8 +165,12 @@ public final class ChunkScanner<T> {
         return this;
     }
 
-    // Safe from any thread.
+    // Takes a packet the game has handled. A scan started sooner would read the world as it was.
+    // A scanner that holds nothing has nothing to scan again.
     public void markChanged(Packet<?> packet) {
+        if (results.isEmpty() && pending.isEmpty()) {
+            return;
+        }
         switch (packet) {
             case ClientboundBlockUpdatePacket update -> changedAt(update.getPos());
             case ClientboundSectionBlocksUpdatePacket update -> update.runUpdates((pos, state) -> changedAt(pos));
@@ -200,7 +200,6 @@ public final class ChunkScanner<T> {
         results.clear();
         partial.clear();
         changed.clear();
-        due.clear();
         collected = List.of();
         stale = false;
     }
@@ -227,19 +226,12 @@ public final class ChunkScanner<T> {
             reset();
         }
 
-        Set<ChunkPos> changedLastTick = due;
-        due = new HashSet<>();
-        for (Iterator<ChunkPos> it = changed.iterator(); it.hasNext(); ) {
-            due.add(it.next());
-            it.remove();
-        }
-
         collectFinished();
 
         int centerX = mc.player.chunkPosition().x();
         int centerZ = mc.player.chunkPosition().z();
         dropOutOfRange(centerX, centerZ, radius);
-        Set<ChunkPos> filledIn = filledIn(changedLastTick);
+        Set<ChunkPos> filledIn = filledIn(changed);
 
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
@@ -251,7 +243,7 @@ public final class ChunkScanner<T> {
                     partial.remove(pos);
                     continue;
                 }
-                if (changedLastTick.contains(pos) || filledIn.contains(pos)) {
+                if (changed.contains(pos) || filledIn.contains(pos)) {
                     stale |= results.remove(pos) != null;
                     Future<List<T>> old = pending.remove(pos);
                     if (old != null) {
@@ -273,6 +265,7 @@ public final class ChunkScanner<T> {
                 }
             }
         }
+        changed.clear();
 
         if (stale) {
             collected = List.copyOf(flatten());

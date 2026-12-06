@@ -14,6 +14,7 @@ import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.Notice;
 import com.jellypudding.offlineclient.util.SearchRank;
 import com.jellypudding.offlineclient.util.SeenEffects;
+import com.jellypudding.offlineclient.util.Tally;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -338,7 +339,7 @@ public final class InspectorScreen extends ListWindow {
         int ww = windowWidth();
         int wh = windowHeight();
         WindowParts.frame(context, wx, wy, ww, wh);
-        String right = present() ? Math.round(OfflineClient.MC.player.distanceTo(entity)) + " blocks away" : "gone";
+        String right = present() ? Tally.blocks(OfflineClient.MC.player.distanceTo(entity)) + " away" : "gone";
         int room = ww - WindowParts.TITLE_INSET * 3 - font.width("Inspector") - font.width(right)
             - WindowParts.TITLE_GAP;
         WindowParts.title(context, font, wx, wy, ww, "Inspector",

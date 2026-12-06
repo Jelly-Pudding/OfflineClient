@@ -5,6 +5,7 @@ import com.jellypudding.offlineclient.config.FindSource;
 import com.jellypudding.offlineclient.config.SpawnerLedger;
 import com.jellypudding.offlineclient.event.Subscribe;
 import com.jellypudding.offlineclient.event.events.ChunkDataEvent;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
 import com.jellypudding.offlineclient.event.events.Render3DEvent;
 import com.jellypudding.offlineclient.event.events.TickEvent;
@@ -348,8 +349,12 @@ public final class SpawnerFinder extends Module implements FindSource {
     }
 
     @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
+    private void onPacketHandled(PacketHandledEvent event) {
         rooms.markChanged(event.getPacket());
+    }
+
+    @Subscribe
+    private void onPacketReceive(PacketReceiveEvent event) {
         if (!liveActivity.isOn()) {
             return;
         }
@@ -385,6 +390,8 @@ public final class SpawnerFinder extends Module implements FindSource {
         if (minedSpawners.isOn()) {
             rooms.update(Modules.renderDistance(), SpawnerRooms::scan);
             tellRooms();
+        } else {
+            rooms.reset();
         }
     }
 
@@ -773,10 +780,6 @@ public final class SpawnerFinder extends Module implements FindSource {
     private final class Watch {
 
         private final Map<Long, Arrival> loaded = new HashMap<>();
-        // Filled from the network thread.
-        private final Queue<BlockPos> changed = new ConcurrentLinkedQueue<>();
-        // Changes seen last tick. The game applies a packet after the watch sees it.
-        private List<BlockPos> due = new ArrayList<>();
         private final WorldWatch world = new WorldWatch();
         private final Vec3[] trail = new Vec3[TRAIL_TICKS];
         private int trailNext;
@@ -793,19 +796,27 @@ public final class SpawnerFinder extends Module implements FindSource {
         // A crowded chunk on Paper sends its spawners after it. A trial spawner sends its state
         // when a fight starts or ends.
         @Subscribe
-        private void onPacketReceive(PacketReceiveEvent event) {
+        private void onPacketHandled(PacketHandledEvent event) {
             switch (event.getPacket()) {
                 case ClientboundBlockEntityDataPacket data when data.getType() == BlockEntityTypes.MOB_SPAWNER
-                    || data.getType() == BlockEntityTypes.TRIAL_SPAWNER -> changed.add(data.getPos());
+                    || data.getType() == BlockEntityTypes.TRIAL_SPAWNER -> sent(data.getPos());
                 case ClientboundBlockUpdatePacket update when update.getBlockState().is(Blocks.TRIAL_SPAWNER) ->
-                    changed.add(update.getPos());
+                    sent(update.getPos());
                 case ClientboundSectionBlocksUpdatePacket section -> section.runUpdates((pos, state) -> {
                     if (state.is(Blocks.TRIAL_SPAWNER)) {
-                        changed.add(pos.immutable());
+                        sent(pos);
                     }
                 });
                 default -> {
                 }
+            }
+        }
+
+        private void sent(BlockPos pos) {
+            followWorld();
+            BlockEntity blockEntity = mc.level.getBlockEntity(pos);
+            if (blockEntity != null) {
+                arrive(blockEntity, true);
             }
         }
 
@@ -815,18 +826,6 @@ public final class SpawnerFinder extends Module implements FindSource {
             trail[trailNext] = mc.player.position();
             trailNext = (trailNext + 1) % TRAIL_TICKS;
             trailSize = Math.min(trailSize + 1, TRAIL_TICKS);
-            List<BlockPos> applied = due;
-            due = new ArrayList<>();
-            BlockPos pos;
-            while ((pos = changed.poll()) != null) {
-                due.add(pos);
-            }
-            for (BlockPos spot : applied) {
-                BlockEntity blockEntity = mc.level.getBlockEntity(spot);
-                if (blockEntity != null) {
-                    arrive(blockEntity, true);
-                }
-            }
             sweep();
         }
 
@@ -834,8 +833,6 @@ public final class SpawnerFinder extends Module implements FindSource {
         private void followWorld() {
             if (world.changed()) {
                 loaded.clear();
-                changed.clear();
-                due = new ArrayList<>();
                 trailSize = 0;
             }
         }

@@ -28,6 +28,8 @@ public final class ClickGuiModule extends Module {
 
     // The default and what holds before this module is built.
     public static final double RAINBOW_SPEED = 1;
+    // A window this tall suits one screen pixel to a pixel of the GUI.
+    private static final float AUTO_SIZE_HEIGHT = 500;
 
     private static final List<String> CATEGORIES =
         Arrays.stream(Category.values()).map(Category::getDisplayName).toList();
@@ -37,12 +39,15 @@ public final class ClickGuiModule extends Module {
         .describe(Style.PANELS, "A draggable panel for each category.")
         .describe(Style.WINDOW, "One window with a category sidebar.");
 
-    private final NumberSetting scale = new NumberSetting("Scale",
-        "Size everything in the GUI is drawn at. Smaller fits more on screen. The size lands on whole pixels to stay sharp.",
-        50, 40, 150, 5, "%").min(30);
+    private final BoolSetting autoSize = new BoolSetting("Auto size",
+        "Sizes the GUI to suit your window whatever the game's own GUI scale is set to.", true);
+    private final NumberSetting size = new NumberSetting("Size",
+        "How many screen pixels make one pixel of the GUI. Whole steps keep the text sharp. A size too large"
+            + " for your window is brought down to fit.", 2, 1, 6, 1, "x")
+        .visibleWhen(() -> !autoSize.isOn());
     private final BoolSetting smoothFont = new BoolSetting("Smooth font",
         "Draws the text of every client screen in a smooth font. Put a font.ttf in the offlineclient folder"
-            + " to use your own.", false);
+            + " to use your own.", true);
 
     private final BoolSetting hoverHelp = new BoolSetting("Hover help",
         "Explains a module or setting whilst you hover over it.", true);
@@ -67,7 +72,7 @@ public final class ClickGuiModule extends Module {
         .min(0.01);
     private final NumberSetting opacity = new NumberSetting("Opacity",
         "How solid the GUI is. Lower lets the world show through.",
-        50, 10, 100, 1, "%").min(0).max(100);
+        85, 10, 100, 1, "%").min(0).max(100);
     // Nearly white and a faint grey. The same shades the theme text uses.
     private final ColorSetting titleColor = new ColorSetting("Title colour",
         "Colour of the client name at the top of the window.", 240, 0.03f, 0.96f, false)
@@ -120,15 +125,14 @@ public final class ClickGuiModule extends Module {
     public ClickGuiModule() {
         super("ClickGUI", "Opens the GUI and sets its accent colour.",
             Category.MISC, InputConstants.KEY_RSHIFT);
-        addSettings(style, scale, hoverHelp, resetMarks, toggleMessages, quietModules, accent, background, text,
-            rainbowSpeed, opacity, hiddenCategories, hiddenModules, tabs);
+        addSettings(style, autoSize, size, smoothFont, accent, background, text, opacity, rainbowSpeed, hoverHelp,
+            resetMarks, toggleMessages, quietModules, hiddenCategories, hiddenModules, tabs);
         for (TabStrip.Tab tab : TabStrip.Tab.values()) {
             addSettings(tab.getSetting().under(tabs));
         }
         addSettings(titleColor, versionColor, commandKey);
         addSettings(friendColor);
         addSettings(enemyColor);
-        addSettings(smoothFont);
         searchTags("command key", "chat prefix", "hide modules", "quiet", "toggle messages");
         watch(keys);
     }
@@ -148,8 +152,9 @@ public final class ClickGuiModule extends Module {
         mc.schedule(() -> mc.gui.setScreen(new ChatScreen(prefix, false)));
     }
 
-    public float scale() {
-        return scale.getFloat() / 100f;
+    // Whole screen pixels to one pixel of the GUI.
+    public int pixelSize(int windowHeight) {
+        return autoSize.isOn() ? Math.max(1, Math.round(windowHeight / AUTO_SIZE_HEIGHT)) : size.getInt();
     }
 
     public boolean showsTabs() {

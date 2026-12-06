@@ -334,7 +334,7 @@ public final class TogetherSuite implements Suite {
     // its own reason.
     private static void runAtOnce(Rig rig, List<Module> crowd, Duo duo) {
         World world = rig.world();
-        world.command("effect give " + world.player() + " resistance 600 4 true");
+        world.command(World.hardy(world.player()));
         Map<String, String> before = Traces.of(rig);
         int mark = duo == null ? 0 : duo.server().logMark();
         List<Module> switched = switchOn(rig, crowd, duo != null, Set.of());

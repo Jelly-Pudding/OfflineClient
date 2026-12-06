@@ -21,7 +21,7 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 7. On the left hand side click `Loader mods` then `Add` and pick the OfflineClient jar you downloaded.
 
 ## Usage
-- **RIGHT SHIFT** opens the ClickGUI. Its Style setting switches between draggable panels and a single window with a sidebar and Hidden categories leaves out the ones you never use.
+- **RIGHT SHIFT** opens the ClickGUI. A click switches a module on or off and a right click or the arrow at the end of its row opens its settings beside it. The GUI sizes itself to your window. Switch off Auto size in the settings of ClickGUI to set its Size by hand. Its Style setting switches between draggable panels and a single window with a sidebar and Hidden categories leaves out the ones you never use.
 - Chat commands use the `.` prefix. `.help` lists them. Typing just a module name toggles it and adding a setting name and value edits that setting. For example you can just do `.step height 2`.
 - Press **TAB** whilst typing a command to autocomplete it.
 - `.bind <module> <key>` puts a module on a key or a mouse button such as `mouse4` and `ctrl+` `alt+` or `shift+` can go before the key. Add `hold` to keep the module on only whilst the key is down.

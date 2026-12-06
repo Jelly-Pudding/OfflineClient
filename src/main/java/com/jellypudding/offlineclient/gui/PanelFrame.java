@@ -13,12 +13,17 @@ public abstract class PanelFrame {
     private static final int MIN_WIDTH = 60;
     private static final int MAX_WIDTH = 320;
 
+    // The strip of backing under the last row.
+    static final int RIM = 2;
+    private static final int RULE = 2;
+
     private static final int MARKER_ZONE = 14;
     private static final int MARKER_INSET = 11;
     private static final double MARKER_REACH = 1.5;
 
     private final String title;
     private final int startWidth;
+    private final int startHeight;
     private final ScrollBar scrollBar = new ScrollBar();
 
     private int x;
@@ -38,26 +43,28 @@ public abstract class PanelFrame {
     private boolean sizeTop;
     private boolean sizeBottom;
 
-    private int viewHeight = GuiTheme.PANEL_VIEW_HEIGHT;
+    // Nought fills the room down to the floor.
+    private int viewHeight;
     private int screenHeight;
+    private int floor;
 
-    protected PanelFrame(String title, int x, int y, int width) {
+    // A start height of nought makes a box that fills the room it is given.
+    protected PanelFrame(String title, int x, int y, int width, int startHeight) {
         this.title = title;
         this.x = x;
         this.y = y;
         this.startWidth = width;
         this.width = width;
+        this.startHeight = startHeight;
+        this.viewHeight = startHeight;
     }
 
     protected abstract int contentHeight();
 
     protected abstract void renderContent(GuiGraphicsExtractor context, int viewTop, int view,
-                                          int rowWidth, int mouseX, int mouseY);
+                                          int mouseX, int mouseY);
 
-    protected abstract boolean clickContent(double mx, double my, int button, int viewTop,
-                                            int view, int rowWidth);
-
-    protected abstract void releaseContent();
+    protected abstract boolean clickContent(double mx, double my, int button, int viewTop, int view);
 
     protected int footerHeight() {
         return 0;
@@ -110,7 +117,12 @@ public abstract class PanelFrame {
 
     // Nought or less means the box was never sized and gets the start height.
     private void setViewHeight(int viewHeight) {
-        this.viewHeight = viewHeight > 0 ? viewHeight : GuiTheme.PANEL_VIEW_HEIGHT;
+        this.viewHeight = viewHeight > 0 ? viewHeight : startHeight;
+    }
+
+    // Where a box that fills its room ends. The layout says for a box nobody has placed.
+    public void setFloor(int floor) {
+        this.floor = floor;
     }
 
     private void setScrollOffset(int offset) {
@@ -152,13 +164,27 @@ public abstract class PanelFrame {
         }
     }
 
+    // A box that fills its room ends on a whole row.
     protected final int viewportHeight() {
         int full = contentHeight();
+        int chrome = GuiTheme.HEADER_HEIGHT + footerHeight() + RIM;
         int limit = viewHeight > 0 ? viewHeight : full;
+        if (viewHeight <= 0 && floor > 0) {
+            limit = floor - y - chrome;
+            limit -= limit % GuiTheme.ROW_HEIGHT;
+        }
         if (screenHeight > 0) {
-            limit = Math.min(limit, screenHeight - y - GuiTheme.HEADER_HEIGHT - footerHeight() - 2);
+            limit = Math.min(limit, screenHeight - y - chrome);
         }
         return Math.clamp(limit, minView(), full);
+    }
+
+    // A box that filled its room keeps the height it has once the player takes hold of it.
+    private void place() {
+        if (viewHeight <= 0) {
+            viewHeight = viewportHeight();
+        }
+        placed = true;
     }
 
     private int minView() {
@@ -169,7 +195,7 @@ public abstract class PanelFrame {
         if (collapsed) {
             return GuiTheme.HEADER_HEIGHT;
         }
-        return GuiTheme.HEADER_HEIGHT + viewportHeight() + 2 + footerHeight();
+        return GuiTheme.HEADER_HEIGHT + viewportHeight() + RIM + footerHeight();
     }
 
     public final boolean isOver(double mx, double my) {
@@ -212,10 +238,6 @@ public abstract class PanelFrame {
             && mx >= x - GuiTheme.GRAB && mx < x + width + GuiTheme.GRAB;
     }
 
-    private boolean scrollable() {
-        return !collapsed && contentHeight() > viewportHeight();
-    }
-
     // Moving and resizing happen before anything draws. A box that covers
     // this one needs to know where it ended up.
     public final void update(int mouseX, int mouseY, int viewW, int viewH, int ceiling) {
@@ -223,9 +245,8 @@ public abstract class PanelFrame {
         topLimit = ceiling;
 
         if (dragging) {
-            x = Math.clamp(mouseX - dragOffsetX, 0, Math.max(0, viewW - width));
-            y = Math.clamp(mouseY - dragOffsetY, ceiling,
-                Math.max(ceiling, viewH - GuiTheme.HEADER_HEIGHT));
+            x = draggedX(mouseX - dragOffsetX, width, viewW);
+            y = draggedY(mouseY - dragOffsetY, ceiling, viewH);
         }
         applyResize(mouseX, mouseY);
         int full = contentHeight();
@@ -267,24 +288,40 @@ public abstract class PanelFrame {
     }
 
     private void renderHeader(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        Font font = ClientFonts.gui();
-        int h = GuiTheme.HEADER_HEIGHT;
-        RenderUtil.roundedRect(context, x, y, x + width, y + h, GuiTheme.CORNER,
-            GuiTheme.bgHeader(), true, collapsed);
-        context.guiRenderState.up();
-        int underlineTop = y + h - (collapsed ? 4 : 2);
-        int inset = collapsed ? 1 : 0;
-        context.fill(x + inset, underlineTop, x + width - inset, underlineTop + 2,
-            GuiTheme.accent());
-
-        int textY = GuiTheme.textY(y, h - 2);
-        context.enableScissor(x, y, x + width - MARKER_ZONE, y + h);
-        RenderUtil.gradientText(context, font, title, x + GuiTheme.PAD, textY,
-            GuiTheme.accentText(), GuiTheme.accent(12));
-        context.disableScissor();
-
+        renderBand(context, ClientFonts.gui(), title, x, y, width, MARKER_ZONE, collapsed);
         RenderUtil.chevron(context, markerX(), markerY(), collapsed,
             overMarker(mouseX, mouseY) ? GuiTheme.text() : GuiTheme.textDim());
+    }
+
+    // The band a box opens with and the rule under it. The title is cut where the marks at the far
+    // end begin. A shut box rounds its lower corners too.
+    static void renderBand(GuiGraphicsExtractor context, Font font, String title, int x, int y, int width,
+                           int marks, boolean shut) {
+        int h = GuiTheme.HEADER_HEIGHT;
+        RenderUtil.roundedRect(context, x, y, x + width, y + h, GuiTheme.CORNER, GuiTheme.bgHeader(), true, shut);
+        context.guiRenderState.up();
+        int ruleTop = y + h - (shut ? 2 * RULE : RULE);
+        int inset = shut ? 1 : 0;
+        context.fill(x + inset, ruleTop, x + width - inset, ruleTop + RULE, GuiTheme.accent());
+
+        context.enableScissor(x, y, x + width - marks, y + h);
+        RenderUtil.gradientText(context, font, title, x + GuiTheme.PAD, bandMiddle(y, GuiTheme.TEXT_HEIGHT),
+            GuiTheme.accentText(), GuiTheme.accent(12));
+        context.disableScissor();
+    }
+
+    // Where a thing this tall sits in the band above its rule.
+    static int bandMiddle(int y, int height) {
+        return y + (GuiTheme.HEADER_HEIGHT - RULE - height) / 2;
+    }
+
+    // A box held by its band stays on the screen and under whatever owns the top of it.
+    static int draggedX(int wanted, int width, int viewW) {
+        return Math.clamp(wanted, 0, Math.max(0, viewW - width));
+    }
+
+    static int draggedY(int wanted, int ceiling, int viewH) {
+        return Math.clamp(wanted, ceiling, Math.max(ceiling, viewH - GuiTheme.HEADER_HEIGHT));
     }
 
     private int markerX() {
@@ -292,7 +329,7 @@ public abstract class PanelFrame {
     }
 
     private int markerY() {
-        return y + (GuiTheme.HEADER_HEIGHT - 2 - RenderUtil.CHEVRON_HEIGHT) / 2;
+        return bandMiddle(y, RenderUtil.CHEVRON_HEIGHT);
     }
 
     private boolean overMarker(int mx, int my) {
@@ -302,27 +339,22 @@ public abstract class PanelFrame {
     private void renderViewport(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         int viewTop = y + GuiTheme.HEADER_HEIGHT;
         int view = viewportHeight();
-        int full = contentHeight();
-        int rowW = ScrollBar.rowWidth(width, full, view);
 
-        RenderUtil.roundedRect(context, x, viewTop, x + width, viewTop + view + 2 + footerHeight(),
+        RenderUtil.roundedRect(context, x, viewTop, x + width, viewTop + view + RIM + footerHeight(),
             GuiTheme.CORNER, GuiTheme.bgPanel(), false, true);
         context.guiRenderState.up();
         if (view <= 0) {
             return;
         }
 
-        context.enableScissor(x, viewTop, x + rowW, viewTop + view);
-        renderContent(context, viewTop, view, rowW, mouseX, mouseY);
+        // A row is as wide as its box. The bar lies over the blank end of it.
+        context.enableScissor(x, viewTop, x + width, viewTop + view);
+        renderContent(context, viewTop, view, mouseX, mouseY);
         context.disableScissor();
-
-        if (scrollable()) {
-            int trackX = ScrollBar.trackX(x, width);
-            scrollBar.render(context, trackX, viewTop, view, full,
-                ScrollBar.isOverTrack(mouseX, mouseY, trackX, viewTop, view));
-        }
+        context.guiRenderState.up();
+        scrollBar.render(context, x, width, viewTop, view, contentHeight(), mouseX, mouseY);
         if (footerHeight() > 0) {
-            renderFooter(context, viewTop + view + 2);
+            renderFooter(context, viewTop + view + RIM);
         }
     }
 
@@ -338,7 +370,7 @@ public abstract class PanelFrame {
         }
         int full = contentHeight();
         if (sizeBottom) {
-            viewHeight = Math.clamp(mouseY - y - GuiTheme.HEADER_HEIGHT - footerHeight() - 2,
+            viewHeight = Math.clamp(mouseY - y - GuiTheme.HEADER_HEIGHT - footerHeight() - RIM,
                 minView(), Math.max(minView(), full));
         }
         if (sizeTop) {
@@ -372,12 +404,9 @@ public abstract class PanelFrame {
             return contains(mx, my);
         }
 
-        int trackX = ScrollBar.trackX(x, width);
-        if (scrollable() && ScrollBar.isOverTrack(mx, my, trackX, viewTop, view)) {
-            scrollBar.beginDrag(my);
-            return true;
+        if (!scrollBar.press(mx, my, x, width, viewTop, view, contentHeight())) {
+            clickContent(mx, my, button, viewTop, view);
         }
-        clickContent(mx, my, button, viewTop, view, ScrollBar.rowWidth(width, contentHeight(), view));
         return true;
     }
 
@@ -394,14 +423,14 @@ public abstract class PanelFrame {
             sizeRight = r;
             sizeTop = t;
             sizeBottom = b;
-            placed = true;
+            place();
         } else if (InputUtil.isRight(button)) {
-            placed = true;
+            place();
             if (l || r) {
                 width = startWidth;
             }
             if (t || b) {
-                viewHeight = GuiTheme.PANEL_VIEW_HEIGHT;
+                viewHeight = startHeight;
                 scrollBar.setOffset(0);
             }
         }
@@ -413,7 +442,7 @@ public abstract class PanelFrame {
             collapsed = !collapsed;
         } else if (InputUtil.isLeft(button)) {
             dragging = true;
-            placed = true;
+            place();
             dragOffsetX = mx - x;
             dragOffsetY = my - y;
         }
@@ -426,15 +455,5 @@ public abstract class PanelFrame {
         sizeRight = false;
         sizeTop = false;
         sizeBottom = false;
-        releaseContent();
-    }
-
-    // A press still held is dropped rather than finished because the screen is going away.
-    public final void releaseDrags() {
-        cancelContent();
-    }
-
-    protected void cancelContent() {
-        releaseContent();
     }
 }

@@ -6,29 +6,47 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.command.Command;
+import com.jellypudding.offlineclient.event.EventBus;
+import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
+import com.jellypudding.offlineclient.friend.FriendManager;
+import com.jellypudding.offlineclient.gui.RecoveryScreen;
+import com.jellypudding.offlineclient.gui.TabScreen;
 import com.jellypudding.offlineclient.hud.HudElement;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.modules.misc.HudModule;
 import com.jellypudding.offlineclient.rig.RigConfig;
 import com.jellypudding.offlineclient.rig.core.Case;
+import com.jellypudding.offlineclient.rig.core.Drawn;
+import com.jellypudding.offlineclient.rig.core.JoinGap;
 import com.jellypudding.offlineclient.rig.core.LogFile;
 import com.jellypudding.offlineclient.rig.core.LogRules;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
+import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.WindowPlace;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.duo.Duo;
 import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.jellypudding.offlineclient.setting.Setting;
+import com.jellypudding.offlineclient.util.GlideMirror;
+import com.jellypudding.offlineclient.util.GlideSwitch;
+import com.jellypudding.offlineclient.util.OwnId;
+import com.jellypudding.offlineclient.util.Tally;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 
@@ -38,6 +56,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 // The game starts with the client in it and nothing went wrong on the way to the title screen.
 public final class BootSuite implements Suite {
@@ -48,13 +67,22 @@ public final class BootSuite implements Suite {
     private static final String LOG_FILE = "logs/latest.log";
     private static final int TITLE_TICKS = 600;
     private static final int FADE_TICKS = 40;
+    private static final int CLICK_TICKS = 4;
+    private static final String STRANGER = "Herobrine";
+    private static final String BACK = "back";
     private static final int MOST_TOLD = 6;
-    private static final String HEARD_ALONE = "the game has heard its own server before a case looks";
-    private static final String HEARD_SERVED = "the game has heard a Paper server before a case looks";
+    private static final String OWN_SERVER = "its own server";
+    private static final String PAPER_SERVER = "a Paper server";
+    private static final String JOIN_GAP = "a packet that comes whilst a join makes the player is read without a fault";
     private static final int HEARD_ROUNDS = 20;
     private static final List<String> HEARD_BLOCKS = List.of("stone", "glass");
     // No game draws this one out when it is taken away.
     private static final String HEARD_ENTITY = "block_display";
+    // A drop from here kills and leaves the player in the air when the stage is tidied.
+    private static final int DROP = 120;
+    private static final double DEADLY_FALL = 25;
+    private static final int FALL_TICKS = 80;
+    private static final float FULL_HEALTH = 20;
 
     @Override
     public String name() {
@@ -76,29 +104,65 @@ public final class BootSuite implements Suite {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
             cases.add(Case.of("the client came out of the built jar", BootSuite::fromJar));
         }
+        cases.add(Case.of("the buttons of the client on the title screen open their screens", BootSuite::titleButtons));
         for (Case each : rig.wanted(NAME, cases)) {
             rig.run(NAME, each);
         }
-        if (rig.wants(NAME, HEARD_ALONE)) {
+        if (rig.wants(NAME, JOIN_GAP)) {
+            rig.run(NAME, Case.of(JOIN_GAP, BootSuite::joinGap));
+        }
+        List<Case> alone = rig.wanted(NAME, footing(OWN_SERVER));
+        if (!alone.isEmpty()) {
             rig.openWorld(WorldCreationUiState.SelectedGameMode.CREATIVE);
             try {
-                rig.run(NAME, Case.of(HEARD_ALONE, BootSuite::heard));
+                alone.forEach(each -> rig.run(NAME, each));
             } finally {
                 rig.closeWorld();
             }
         }
-        if (!rig.wants(NAME, HEARD_SERVED)) {
+        List<Case> served = rig.wanted(NAME, footing(PAPER_SERVER));
+        if (served.isEmpty()) {
             return;
         }
         if (!Duo.available()) {
-            rig.skip(NAME, HEARD_SERVED, Duo.NO_SERVER);
+            served.forEach(each -> rig.skip(NAME, each.name(), Duo.NO_SERVER));
             return;
         }
         Duo duo = Duo.alone(rig, PaperServer.Setup.plain());
         try {
-            rig.run(NAME, Case.of(HEARD_SERVED, BootSuite::heard));
+            served.forEach(each -> rig.run(NAME, each));
         } finally {
             duo.close();
+        }
+    }
+
+    // What every case leans on. Each kind of server has to get it right.
+    private static List<Case> footing(String server) {
+        return List.of(Case.of("the game has heard " + server + " before a case looks", BootSuite::heard),
+            Case.of("the stage takes a falling player home unhurt on " + server, BootSuite::landsUnhurt));
+    }
+
+    // The game makes the player a few lines before it gives it the id of the join and asking a
+    // player with no id for one throws. A packet about the player that comes in that moment has
+    // to be told for its own all the same. Both glide helpers read such packets on every join.
+    private static void joinGap(Rig rig) {
+        rig.act(mc -> {
+            GlideSwitch.get();
+            GlideMirror.get();
+        });
+        List<String> seen = new CopyOnWriteArrayList<>();
+        JoinGap.arm(id -> {
+            LocalPlayer player = Minecraft.getInstance().player;
+            seen.add(player == null ? "no player" : OwnId.is(id) ? "known" : "the id of the join is not known");
+            EventBus bus = OfflineClient.INSTANCE.getEventBus();
+            bus.post(new PacketReceiveEvent(new ClientboundSetEntityDataPacket(id, List.of())));
+            bus.post(new PacketReceiveEvent(new ClientboundSetEntityMotionPacket(id, Vec3.ZERO)));
+        });
+        rig.openWorld(WorldCreationUiState.SelectedGameMode.CREATIVE);
+        try {
+            rig.expect(seen.equals(List.of("known")), "The moment between the player and its id showed " + seen);
+        } finally {
+            rig.closeWorld();
         }
     }
 
@@ -123,6 +187,23 @@ public final class BootSuite implements Suite {
         rig.note("The game had heard of " + HEARD_ROUNDS + " blocks and as many entities made and taken away");
     }
 
+    // A case may end with the player in the air. The stage of the next one is where they land.
+    private static void landsUnhurt(Rig rig) {
+        World world = rig.world();
+        Stage stage = new Stage(rig);
+        BlockPos home = stage.home();
+        // No fall hurts in creative. A Paper server has the player in survival and refuses the line.
+        world.attempt("gamemode survival " + world.player());
+        world.teleport(home.getX() + 0.5, home.getY() + DROP, home.getZ() + 0.5, 0, 0);
+        Props.await(rig, "the server to count a deadly fall", FALL_TICKS, () -> world.fall() >= DEADLY_FALL);
+        double counted = world.fall();
+        stage.reset(false);
+        Props.await(rig, "the server to settle the fall", FALL_TICKS, () -> world.fall() == 0);
+        float health = world.health();
+        rig.note("The server had counted a fall of " + Tally.blocks(counted) + " when the stage was tidied");
+        rig.expect(health == FULL_HEALTH, "That fall left the player " + health + " health on the stage");
+    }
+
     private static int displays(Rig rig) {
         return rig.ask(mc -> {
             int found = 0;
@@ -141,6 +222,53 @@ public final class BootSuite implements Suite {
         rig.controls().parkPointer();
         rig.frames().capture("title");
         rig.note("The title screen came " + waited + " ticks after the tests began");
+    }
+
+    // Recovery and the two lists by real clicks. Clearing the friends asks for a second click.
+    private static void titleButtons(Rig rig) {
+        FriendManager friends = OfflineClient.INSTANCE.getFriendManager();
+        rig.act(mc -> friends.add(STRANGER));
+        try {
+            click(rig, "Recovery");
+            rig.expect(rig.ask(mc -> mc.gui.screen() instanceof RecoveryScreen), "Recovery opened no screen");
+            click(rig, "Clear friends");
+            rig.expect(rig.ask(mc -> friends.isFriend(STRANGER)), "One click cleared the friends");
+            click(rig, "Click again to confirm");
+            rig.expect(!rig.ask(mc -> friends.isFriend(STRANGER)), "A second click left the friends as they were");
+            click(rig, BACK);
+            for (String list : List.of("Names", "Proxies")) {
+                rig.expect(rig.ask(mc -> mc.gui.screen() instanceof TitleScreen), "Back did not lead to the title"
+                    + " screen before " + list);
+                click(rig, list);
+                rig.expect(rig.ask(mc -> mc.gui.screen() instanceof TabScreen), list + " opened no list");
+                click(rig, BACK);
+            }
+            rig.expect(rig.ask(mc -> mc.gui.screen() instanceof TitleScreen), "The last back did not lead to the"
+                + " title screen");
+        } finally {
+            rig.act(mc -> {
+                friends.remove(STRANGER);
+                if (!(mc.gui.screen() instanceof TitleScreen)) {
+                    mc.gui.setScreen(new TitleScreen());
+                }
+            });
+        }
+    }
+
+    // A click on words the screen shows. The last of them drawn lies on top.
+    private static void click(Rig rig, String words) {
+        rig.controls().parkPointer();
+        rig.ticks(CLICK_TICKS);
+        List<Drawn> found = rig.frames().glance().drawn().stream()
+            .filter(each -> each.isText() && each.text().equals(words) && !each.shown().isEmpty()).toList();
+        if (found.isEmpty()) {
+            throw new RigFailure("The screen shows no " + words);
+        }
+        Drawn.Box box = found.getLast().shown();
+        rig.controls().pointer(box.left() + 2, (box.top() + box.bottom()) / 2.0);
+        rig.ticks(1);
+        rig.controls().click(InputConstants.MOUSE_BUTTON_LEFT);
+        rig.ticks(CLICK_TICKS);
     }
 
     private static void silent(Rig rig) {
@@ -302,7 +430,8 @@ public final class BootSuite implements Suite {
             return count;
         });
         int switchedOn = rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().getEnabled().size());
-        rig.note(changed + " settings differ from their defaults and " + switchedOn + " modules are on");
+        rig.note("Away from their defaults " + Tally.counted(changed, "setting") + ". Switched on "
+            + Tally.counted(switchedOn, "module"));
         rig.expect(changed > 0, "No setting differs from its default. The copy of the settings was not read");
         rig.expect(bad.isEmpty(), "Loading the settings logged " + bad);
     }

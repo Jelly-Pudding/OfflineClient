@@ -13,7 +13,8 @@ import java.util.Map;
 import java.util.Set;
 
 // Two players on a Paper server. What the server holds about the first player and what the
-// second player sees of it are the two things no single player world can show.
+// second player sees of it are two things no single player world can show. A packet the game
+// reads whilst it stands between two ticks is the third.
 public final class ServerSuite implements Suite {
 
     @FunctionalInterface
@@ -40,6 +41,7 @@ public final class ServerSuite implements Suite {
         Map<String, Play> plays = new LinkedHashMap<>();
         SpoofPlays.addTo(plays);
         PlayerPlays.addTo(plays);
+        TimingPlays.addTo(plays);
         List<Case> cases = new ArrayList<>();
         Duo[] stage = new Duo[1];
         plays.forEach((name, play) -> {

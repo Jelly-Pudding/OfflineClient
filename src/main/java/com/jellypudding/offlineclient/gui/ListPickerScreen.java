@@ -23,30 +23,26 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class ListPickerScreen<T> extends Screen implements ClientScreen {
+public final class ListPickerScreen<T> extends ScaledScreen {
 
-    private record Entry<T>(T value, String name, String label, String id, ItemStack icon) {
+    private record Entry<T>(T value, String name, String id, ItemStack icon) {
     }
 
     private enum Button { DONE, ADD, CLEAR, DEFAULTS }
 
-    private static final int COL_WIDTH = 156;
-    private static final int COL_GAP = 12;
+    private static final int COL_WIDTH = 170;
+    private static final int COL_GAP = 10;
+    private static final int PAD = 10;
+    private static final int GAP = 5;
     private static final int ROW_HEIGHT = 18;
     private static final int LABEL_X = 24;
-    private static final int SEARCH_WIDTH = 200;
-    private static final int TITLE_Y = 8;
-    private static final int SEARCH_TOP = 20;
-    private static final int LIST_TOP = 50;
+    private static final int HEADING_HEIGHT = 12;
     private static final int BUTTON_WIDTH = 64;
     private static final int BUTTON_HEIGHT = 16;
     private static final int BUTTON_GAP = 8;
-    private static final int FOOTER = 34;
-    private static final int GROUP_TOP = 38;
     private static final int GROUP_HEIGHT = 14;
     private static final int GROUP_GAP = 4;
     private static final int GROUP_PAD = 6;
-    private static final int GROUP_ROW = 20;
     private static final int COUNT_GAP = 4;
     // An empty count box still needs something to aim at.
     private static final int MIN_COUNT_WIDTH = 6;
@@ -73,7 +69,7 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
     private final TextInput textInput = new TextInput(this);
     private final TextField countField = new TextField();
     private T editing;
-    private String tooltip;
+    private final HoverTip tip = new HoverTip();
 
     // A bulk press that changed the list turns its button into undo until the next edit.
     private Button undoing;
@@ -86,26 +82,21 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
         this.counted = setting instanceof CountedPickList<T> list ? list : null;
         this.groups = setting instanceof RegistryListSetting<T> list ? list.groups() : List.of();
 
-        Font font = ClientFonts.guiAtGameScale();
-        // A list of any size overflows and gives up the gutter.
-        int room = COL_WIDTH - GuiTheme.SCROLL_GUTTER - LABEL_X - 2;
         for (T value : setting.options()) {
-            remember(value, font, room);
+            remember(value);
         }
         // A pick the offer has since lost still needs a row to be removed from.
         for (T value : setting.chosen()) {
             if (!byValue.containsKey(value)) {
-                remember(value, font, room);
+                remember(value);
             }
         }
         all.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
         refresh();
     }
 
-    private void remember(T value, Font font, int room) {
-        String name = setting.displayName(value);
-        Entry<T> entry = new Entry<>(value, name, SettingWidget.trimEnd(font, name, room),
-            setting.idOf(value), setting.icon(value));
+    private void remember(T value) {
+        Entry<T> entry = new Entry<>(value, setting.displayName(value), setting.idOf(value), setting.icon(value));
         all.add(entry);
         byValue.put(value, entry);
     }
@@ -157,16 +148,45 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
         list.removeIf(entry -> SearchRank.best(query, entry.name(), entry.id()) == SearchRank.NO_MATCH);
     }
 
+    private int windowWidth() {
+        return Math.min(2 * COL_WIDTH + COL_GAP + 2 * PAD, viewWidth() - 2 * PAD);
+    }
+
+    private int windowHeight() {
+        return WindowParts.height(viewHeight());
+    }
+
+    private int windowX() {
+        return (viewWidth() - windowWidth()) / 2;
+    }
+
+    private int windowY() {
+        return (viewHeight() - windowHeight()) / 2;
+    }
+
+    private int columnWidth() {
+        return (windowWidth() - 2 * PAD - COL_GAP) / 2;
+    }
+
+    private int searchTop() {
+        return windowY() + WindowParts.TITLE_HEIGHT + GAP;
+    }
+
+    private int groupTop() {
+        return searchTop() + SearchField.HEIGHT + GAP;
+    }
+
     private int listTop() {
-        return groups.isEmpty() ? LIST_TOP : LIST_TOP + GROUP_ROW;
+        int above = groups.isEmpty() ? groupTop() : groupTop() + GROUP_HEIGHT + GAP;
+        return above + HEADING_HEIGHT;
     }
 
     private int listHeight() {
-        return Math.max(ROW_HEIGHT, height - listTop() - FOOTER);
+        return Math.max(ROW_HEIGHT, buttonY() - GAP - 1 - listTop());
     }
 
     private int groupWidth(RegistryListSetting.Group<T> group) {
-        return ClientFonts.guiAtGameScale().width(group.label()) + 2 * GROUP_PAD;
+        return ClientFonts.gui().width(group.label()) + 2 * GROUP_PAD;
     }
 
     private int groupX(int index) {
@@ -178,12 +198,12 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
             }
             row += groupWidth(groups.get(i)) + GROUP_GAP;
         }
-        return width / 2 - row / 2 + before;
+        return viewWidth() / 2 - row / 2 + before;
     }
 
     private int groupAt(double mx, double my) {
         for (int i = 0; i < groups.size(); i++) {
-            if (SettingWidget.isOver(mx, my, groupX(i), GROUP_TOP, groupWidth(groups.get(i)), GROUP_HEIGHT)) {
+            if (SettingWidget.isOver(mx, my, groupX(i), groupTop(), groupWidth(groups.get(i)), GROUP_HEIGHT)) {
                 return i;
             }
         }
@@ -209,25 +229,20 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
     }
 
     private int leftX() {
-        return width / 2 - COL_WIDTH - COL_GAP / 2;
+        return windowX() + PAD;
     }
 
     private int rightX() {
-        return width / 2 + COL_GAP / 2;
+        return leftX() + columnWidth() + COL_GAP;
     }
 
     private int buttonX(Button button) {
         int row = Button.values().length * (BUTTON_WIDTH + BUTTON_GAP) - BUTTON_GAP;
-        return width / 2 - row / 2 + button.ordinal() * (BUTTON_WIDTH + BUTTON_GAP);
+        return viewWidth() / 2 - row / 2 + button.ordinal() * (BUTTON_WIDTH + BUTTON_GAP);
     }
 
     private int buttonY() {
-        return listTop() + listHeight() + 8;
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+        return windowY() + windowHeight() - PAD - BUTTON_HEIGHT;
     }
 
     @Override
@@ -241,22 +256,25 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTicks) {
-        tooltip = null;
-        Font font = ClientFonts.guiAtGameScale();
+    protected void renderScaled(GuiGraphicsExtractor context, double pointerX, double pointerY, float partialTicks) {
+        int mouseX = (int) pointerX;
+        int mouseY = (int) pointerY;
+        tip.clear();
+        Font font = ClientFonts.gui();
 
-        context.centeredText(font, setting.getName(), width / 2, TITLE_Y, GuiTheme.text());
-        search.render(context, font, width / 2 - SEARCH_WIDTH / 2, SEARCH_TOP, SEARCH_WIDTH,
-            mouseX, mouseY, null);
+        WindowParts.frame(context, windowX(), windowY(), windowWidth(), windowHeight());
+        WindowParts.title(context, font, windowX(), windowY(), windowWidth(), setting.getName(), "",
+            setting.chosen().size() + " chosen");
+        search.render(context, font, leftX(), searchTop(), windowWidth() - 2 * PAD, mouseX, mouseY, null);
 
         int hoveredGroup = groupAt(mouseX, mouseY);
         for (int i = 0; i < groups.size(); i++) {
             RegistryListSetting.Group<T> group = groups.get(i);
-            GuiTheme.button(context, font, groupX(i), GROUP_TOP, groupWidth(group), GROUP_HEIGHT,
+            GuiTheme.button(context, font, groupX(i), groupTop(), groupWidth(group), GROUP_HEIGHT,
                 group.label(), i == hoveredGroup, true);
             if (i == hoveredGroup) {
-                tooltip = whollyChosen(group) ? "Takes every " + group.noun() + " off the list."
-                    : "Picks every " + group.noun() + ".";
+                tip.say(whollyChosen(group) ? "Takes every " + group.noun() + " off the list."
+                    : "Picks every " + group.noun() + ".");
             }
         }
 
@@ -267,15 +285,11 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
             boolean over = overButton(mouseX, mouseY, button);
             GuiTheme.button(context, font, buttonX(button), buttonY(), BUTTON_WIDTH, BUTTON_HEIGHT,
                 label(button), over, live(button));
-            if (over && tip(button) != null) {
-                tooltip = tip(button);
+            if (over && tipOf(button) != null) {
+                tip.say(tipOf(button));
             }
         }
-
-        if (tooltip != null && !tooltip.isEmpty()) {
-            RenderUtil.tooltip(context, font, List.of(tooltip), mouseX, mouseY, width, height,
-                GuiTheme.bgTooltip(), GuiTheme.text());
-        }
+        tip.render(context, font, mouseX, mouseY, viewWidth(), viewHeight());
     }
 
     private boolean overButton(double mx, double my, Button button) {
@@ -303,7 +317,7 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
         };
     }
 
-    private String tip(Button button) {
+    private String tipOf(Button button) {
         if (button == undoing) {
             return "Brings back the list you had.";
         }
@@ -352,16 +366,16 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
                               boolean picked) {
         int top = listTop();
         int h = listHeight();
+        int wide = columnWidth();
         int total = list.size() * ROW_HEIGHT;
         bar.update(mouseY, total, h);
-        boolean overflow = total > h;
-        int rowW = ScrollBar.rowWidth(COL_WIDTH, total, h);
+        int rowW = ScrollBar.rowWidth(wide, total, h);
 
-        context.text(font, header, x + 2, top - 11, GuiTheme.textDim(), false);
+        int headingY = top - HEADING_HEIGHT + 1;
+        context.text(font, header, x + 2, headingY, GuiTheme.textDim(), false);
         String tally = String.valueOf(list.size());
-        context.text(font, tally, x + COL_WIDTH - font.width(tally), top - 11,
-            GuiTheme.textFaint(), false);
-        RenderUtil.roundedBorderedRect(context, x - 1, top - 1, x + COL_WIDTH + 1, top + h + 1,
+        context.text(font, tally, x + wide - font.width(tally), headingY, GuiTheme.textFaint(), false);
+        RenderUtil.roundedBorderedRect(context, x - 1, top - 1, x + wide + 1, top + h + 1,
             GuiTheme.CORNER, GuiTheme.bgPanel(), GuiTheme.edge());
         context.guiRenderState.up();
 
@@ -375,7 +389,7 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
                 int countLeft = counts ? countLeft(font, entry.value(), x + rowW) : x + rowW;
                 if (hovered) {
                     context.fill(x, rowY, x + rowW, rowY + ROW_HEIGHT, GuiTheme.bgRowHover());
-                    tooltip = counts && mouseX >= countLeft ? COUNT_HELP : entry.id();
+                    tip.say(counts && mouseX >= countLeft ? COUNT_HELP : entry.id());
                 }
                 context.fill(x, rowY + ROW_HEIGHT - 1, x + rowW, rowY + ROW_HEIGHT, GuiTheme.RULE);
                 context.guiRenderState.up();
@@ -383,13 +397,12 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
                     context.item(entry.icon(), x + 3, rowY + 1);
                 }
                 context.guiRenderState.up();
-                String label = entry.label();
                 if (counts) {
                     renderCount(context, font, entry.value(), countLeft, x + rowW, rowY,
                         hovered && mouseX >= countLeft);
-                    label = SettingWidget.trimEnd(font, entry.name(), countLeft - COUNT_GAP - x - LABEL_X);
                 }
-                context.text(font, label, x + LABEL_X, GuiTheme.textY(rowY, ROW_HEIGHT - 1),
+                context.text(font, SettingWidget.trimEnd(font, entry.name(), countLeft - COUNT_GAP - x - LABEL_X),
+                    x + LABEL_X, GuiTheme.textY(rowY, ROW_HEIGHT - 1),
                     hovered ? GuiTheme.accentText() : GuiTheme.text(), false);
             }
             rowY += ROW_HEIGHT;
@@ -400,11 +413,7 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
         }
         context.disableScissor();
 
-        if (overflow) {
-            int trackX = ScrollBar.trackX(x, COL_WIDTH);
-            bar.render(context, trackX, top, h, total,
-                ScrollBar.isOverTrack(mouseX, mouseY, trackX, top, h));
-        }
+        bar.render(context, x, wide, top, h, total, mouseX, mouseY);
     }
 
     private String countText(T value) {
@@ -451,8 +460,8 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x();
-        double my = event.y();
+        double mx = toView(event.x());
+        double my = toView(event.y());
         commitCount();
 
         for (Button button : Button.values()) {
@@ -482,20 +491,19 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
                                 ScrollBar bar, boolean adding) {
         int top = listTop();
         int h = listHeight();
-        if (!SettingWidget.isOver(mx, my, x, top, COL_WIDTH, h)) {
+        int wide = columnWidth();
+        if (!SettingWidget.isOver(mx, my, x, top, wide, h)) {
             return false;
         }
         int total = list.size() * ROW_HEIGHT;
-        int trackX = ScrollBar.trackX(x, COL_WIDTH);
-        if (total > h && ScrollBar.isOverTrack(mx, my, trackX, top, h)) {
-            bar.beginDrag((int) my);
+        if (bar.press(mx, my, x, wide, top, h, total)) {
             return true;
         }
         int index = (int) ((my - top + bar.getOffset()) / ROW_HEIGHT);
         if (index >= 0 && index < list.size()) {
             Entry<T> entry = list.get(index);
-            int rowRight = x + ScrollBar.rowWidth(COL_WIDTH, total, h);
-            if (!adding && counted != null && mx >= countLeft(ClientFonts.guiAtGameScale(), entry.value(), rowRight)) {
+            int rowRight = x + ScrollBar.rowWidth(wide, total, h);
+            if (!adding && counted != null && mx >= countLeft(ClientFonts.gui(), entry.value(), rowRight)) {
                 startCount(entry.value());
                 return true;
             }
@@ -513,7 +521,7 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        search.drag(event.x());
+        search.drag(toView(event.x()));
         return super.mouseDragged(event, dragX, dragY);
     }
 
@@ -529,11 +537,13 @@ public final class ListPickerScreen<T> extends Screen implements ClientScreen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int dy = ScrollBar.wheelDelta(scrollY);
         int h = listHeight();
-        if (SettingWidget.isOver(mouseX, mouseY, leftX(), listTop(), COL_WIDTH, h)) {
+        double mx = toView(mouseX);
+        double my = toView(mouseY);
+        if (SettingWidget.isOver(mx, my, leftX(), listTop(), columnWidth(), h)) {
             leftBar.scroll(dy, available.size() * ROW_HEIGHT, h);
             return true;
         }
-        if (SettingWidget.isOver(mouseX, mouseY, rightX(), listTop(), COL_WIDTH, h)) {
+        if (SettingWidget.isOver(mx, my, rightX(), listTop(), columnWidth(), h)) {
             rightBar.scroll(dy, chosen.size() * ROW_HEIGHT, h);
             return true;
         }

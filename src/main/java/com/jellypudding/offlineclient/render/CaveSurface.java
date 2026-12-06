@@ -53,7 +53,6 @@ public final class CaveSurface {
     private int cutAt;
     private List<Shown> shown = List.of();
 
-    // Safe from any thread.
     public void markChanged(Packet<?> packet) {
         scanner.markChanged(packet);
     }

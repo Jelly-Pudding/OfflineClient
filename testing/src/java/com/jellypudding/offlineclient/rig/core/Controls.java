@@ -4,6 +4,7 @@ import com.jellypudding.offlineclient.gui.LatchedScale;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -44,6 +45,18 @@ public final class Controls {
     // One press and release of a key. The game hears it within the next tick.
     public void press(int key) {
         input().pressKey(key);
+    }
+
+    // The same with modifier keys down. The game reads those from the key event itself and the
+    // game test library sends every key bare. The letter is what the key types on the layout of
+    // the player. A shortcut such as undo goes by that and a bind goes by the key.
+    public void press(int key, char letter, int modifiers) {
+        rig.hear();
+        rig.act(mc -> {
+            long window = mc.getWindow().handle();
+            mc.keyboardHandler.keyPress(window, InputConstants.PRESS, new KeyEvent(key, letter, modifiers));
+            mc.keyboardHandler.keyPress(window, InputConstants.RELEASE, new KeyEvent(key, letter, modifiers));
+        });
     }
 
     public void hold(int key) {

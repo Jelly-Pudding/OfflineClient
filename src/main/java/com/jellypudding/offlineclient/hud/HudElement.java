@@ -9,6 +9,7 @@ import com.jellypudding.offlineclient.setting.ColorSetting;
 import com.jellypudding.offlineclient.setting.ModuleSwitch;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.Setting;
+import com.jellypudding.offlineclient.util.ChatUtil;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.RenderUtil;
 import net.minecraft.client.gui.Font;
@@ -148,8 +149,13 @@ public abstract class HudElement {
     }
 
     // Anything not already a sub option of something else goes under the element switch. Like
-    // a module's settings they show whether the element is on or off.
+    // a module's settings they show whether the element is on or off. Its row drops the name of
+    // the element that every option carries to be told apart in a command.
     private void hang(Setting<?> setting) {
+        String own = name + " ";
+        if (setting.getName().startsWith(own)) {
+            setting.setLabel(ChatUtil.capitalised(setting.getName().substring(own.length())));
+        }
         if (setting.getParent() == null) {
             setting.under(active, () -> true);
         }

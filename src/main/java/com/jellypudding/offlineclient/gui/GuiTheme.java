@@ -13,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 public final class GuiTheme {
 
     public static final int PANEL_WIDTH = 112;
-    public static final int PANEL_VIEW_HEIGHT = 190;
     public static final int HEADER_HEIGHT = 18;
     public static final int ROW_HEIGHT = 16;
     public static final int SETTING_HEIGHT = 14;
@@ -21,6 +20,11 @@ public final class GuiTheme {
     public static final int PAD = 6;
     public static final int SCROLLBAR = 4;
     public static final int SCROLL_GUTTER = SCROLLBAR + 2;
+    public static final int SWITCH_WIDTH = 16;
+    public static final int SWITCH_HEIGHT = 7;
+    // How much of the accent the row of a thing that is switched on takes.
+    private static final float ROW_ON = 0.26f;
+    private static final float ROW_ON_LIT = 0.46f;
     // Cap height of the default font.
     public static final int TEXT_HEIGHT = 7;
 
@@ -170,6 +174,18 @@ public final class GuiTheme {
         return contrastText(background, text());
     }
 
+    // The backing of a row in a list. Lit runs from nought at rest to one under the pointer.
+    public static int rowFill(boolean on, float lit) {
+        int rest = on ? accentOn(bgRow(), ROW_ON) : bgRow();
+        int hot = on ? accentOn(bgRow(), ROW_ON_LIT) : bgRowHover();
+        return ColorUtil.lerp(rest, hot, lit);
+    }
+
+    public static void switchPill(GuiGraphicsExtractor context, int x, int y, int width, int height, boolean on) {
+        RenderUtil.toggle(context, x, y, width, height, on, accent(), scrollThumb(),
+            on ? contrastText(accent()) : text());
+    }
+
     public static int contrastText(int background, int light) {
         return ColorUtil.luminance(background) > LIGHT_BACKGROUND ? DARK_TEXT : light;
     }
@@ -178,13 +194,17 @@ public final class GuiTheme {
         return gui().showsHoverHelp();
     }
 
+    static boolean blurs(Screen screen) {
+        Blur blur = Modules.get(Blur.class);
+        return blur != null && blur.wants(screen);
+    }
+
     // The vanilla blur washes the panel colours out. Blur adds its own when
     // asked. The wash over the world follows the opacity setting because a
     // see through panel is worth nothing over a blacked out world.
     static void dimBackground(Screen screen, GuiGraphicsExtractor context) {
-        Blur blur = Modules.get(Blur.class);
-        if (blur != null && blur.wants(screen)) {
-            blur.blurHere(context);
+        if (blurs(screen)) {
+            Modules.get(Blur.class).blurHere(context);
         }
         float share = gui().opacity();
         context.fillGradient(0, 0, screen.width, screen.height,

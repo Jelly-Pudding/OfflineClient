@@ -75,6 +75,11 @@ public abstract class World {
         return Float.parseFloat(facts().get("health"));
     }
 
+    // The drop the server has counted for the test player and not yet paid out as damage.
+    public double fall() {
+        return Double.parseDouble(facts().get("fall"));
+    }
+
     public boolean holds(String fact) {
         return "true".equals(facts().get(fact));
     }
@@ -160,10 +165,27 @@ public abstract class World {
         return pos.getX() + " " + pos.getY() + " " + pos.getZ();
     }
 
+    // The command that lets a player take every blow unhurt for ten minutes.
+    public static String hardy(String name) {
+        return "effect give " + name + " resistance 600 4 true";
+    }
+
     // Puts the player there and waits until the client has taken the move. A rocket or anything
     // else that still pushes the player carries it on from there.
     public void teleport(double x, double y, double z, float yaw, float pitch) {
-        command(String.format(Locale.ROOT, "tp %s %.3f %.3f %.3f %.2f %.2f", player, x, y, z, yaw, pitch));
+        command(move(x, y, z, yaw, pitch));
+        arrive();
+    }
+
+    // The same for a player who may be falling. The server forgets the drop it has counted before
+    // the game answers the move. It would pay the drop out at the first ground the player touches.
+    public abstract void land(double x, double y, double z, float yaw, float pitch);
+
+    protected final String move(double x, double y, double z, float yaw, float pitch) {
+        return String.format(Locale.ROOT, "tp %s %.3f %.3f %.3f %.2f %.2f", player, x, y, z, yaw, pitch);
+    }
+
+    protected final void arrive() {
         hear();
         rig.ticks(SYNC_TICKS);
     }

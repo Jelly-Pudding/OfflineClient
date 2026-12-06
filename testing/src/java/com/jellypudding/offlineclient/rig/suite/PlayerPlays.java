@@ -2,6 +2,7 @@ package com.jellypudding.offlineclient.rig.suite;
 
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.module.Module;
+import com.jellypudding.offlineclient.rig.core.Incoming;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
 import com.jellypudding.offlineclient.rig.core.World;
@@ -15,6 +16,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -87,7 +89,6 @@ final class PlayerPlays {
     private static final int RIGHT_BUTTON = InputConstants.MOUSE_BUTTON_RIGHT;
     private static final int LOOKUP_TICKS = 1200;
     private static final String OBSIDIAN = "obsidian";
-    private static final String HARDY = "effect give %s resistance 600 4 true";
     private static final BlockPos STOOD_IN = new BlockPos(2, -60, 0);
     private static final BlockPos OVERHEAD = new BlockPos(2, -58, 0);
     private static final List<BlockPos> WALLS = List.of(STOOD_IN.north(), STOOD_IN.east(), STOOD_IN.south(),
@@ -137,6 +138,8 @@ final class PlayerPlays {
         plays.put("Honker blows its horn when another player comes near", PlayerPlays::honker);
         plays.put("BetterTab writes the ping into the player list", PlayerPlays::betterTab);
         plays.put("LogoutSpots marks where another player left", PlayerPlays::logoutSpots);
+        plays.put("LogoutSpots marks a player whose leaving reaches the game just before a tick",
+            PlayerPlays::logoutSpotsBeforeTick);
         plays.put("Linger keeps the world once the connection drops", PlayerPlays::linger);
         plays.put("AutoReconnect joins again after a kick", PlayerPlays::autoReconnect);
         plays.put("AutoLog leaves the server once your health is low", PlayerPlays::autoLog);
@@ -409,7 +412,7 @@ final class PlayerPlays {
     private static void fightBot(Rig rig, Duo duo) {
         arm(rig);
         duo.partnerAt(0.5, -60, -9.5, 0);
-        duo.world().quietly("effect give " + Partner.NAME + " resistance 600 4 true");
+        duo.world().quietly(World.hardy(Partner.NAME));
         Vec3 from = rig.world().where();
         rig.client().enable("FightBot");
         rig.ticks(FIGHT_TICKS);
@@ -641,7 +644,7 @@ final class PlayerPlays {
 
     private static double knocked(Rig rig, Duo duo) {
         duo.partnerAt(IN_REACH.x, -60, IN_REACH.z, 90);
-        duo.world().quietly(String.format(Locale.ROOT, HARDY, Partner.NAME));
+        duo.world().quietly(World.hardy(Partner.NAME));
         Vec3 from = spot(duo.server().player(Partner.NAME));
         rig.controls().aimAt(IN_REACH);
         rig.ticks(SETTLE_TICKS);
@@ -654,7 +657,7 @@ final class PlayerPlays {
     private static void crystalAura(Rig rig, Duo duo) {
         duo.partnerAt(IN_REACH.x, -60, IN_REACH.z, 90);
         rig.world().setBlock(CRYSTAL_BASE, OBSIDIAN);
-        duo.world().quietly(String.format(Locale.ROOT, HARDY, rig.world().player()));
+        duo.world().quietly(World.hardy(rig.world().player()));
         rig.world().hotbar(0, "end_crystal 16");
         rig.act(mc -> mc.player.getInventory().setSelectedSlot(0));
         rig.ticks(SEEN_TICKS);
@@ -681,7 +684,7 @@ final class PlayerPlays {
     }
 
     private static void hardy(Rig rig, Duo duo) {
-        duo.world().quietly(String.format(Locale.ROOT, HARDY, rig.world().player()));
+        duo.world().quietly(World.hardy(rig.world().player()));
     }
 
     private static void inHand(Rig rig, String item) {
@@ -808,10 +811,28 @@ final class PlayerPlays {
     }
 
     private static void logoutSpots(Rig rig, Duo duo) {
+        logoutSpot(rig, duo, () -> duo.partner().ask("leave"));
+    }
+
+    // The game reads the news whilst the case holds it short of a tick. That tick runs before the
+    // game has taken the player off its list.
+    private static void logoutSpotsBeforeTick(Rig rig, Duo duo) {
+        logoutSpot(rig, duo, () -> {
+            Incoming news = Incoming.of(ClientboundPlayerInfoRemovePacket.class);
+            duo.partner().send("leave");
+            try {
+                news.await();
+            } finally {
+                duo.partner().await();
+            }
+        });
+    }
+
+    private static void logoutSpot(Rig rig, Duo duo, Runnable leave) {
         rig.client().enable("LogoutSpots");
         rig.controls().look(EAST, 0);
         rig.ticks(SETTLE_TICKS);
-        duo.partner().ask("leave");
+        leave.run();
         rig.ticks(SETTLE_TICKS);
         // The server says in chat who left and that line names the player as well.
         rig.client().clearChat();

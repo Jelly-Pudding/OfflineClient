@@ -376,6 +376,12 @@ public final class PaperServer {
         return "Its last lines were " + all.subList(Math.max(0, all.size() - 12), all.size());
     }
 
+    // Types a line and does not wait for what the server makes of it. The game takes no tick
+    // meanwhile.
+    public void type(String line) {
+        write(List.of(line));
+    }
+
     // A case changes the server through its world. The world knows what the client has yet to hear.
     List<String> console(String line) {
         return console(List.of(line));
@@ -384,15 +390,9 @@ public final class PaperServer {
     List<String> console(List<String> typed) {
         int from = lines.size();
         String mark = WORD + "mark " + ++marks;
-        try {
-            for (String line : typed) {
-                console.write(line + "\n");
-            }
-            console.write("probe mark " + marks + "\n");
-            console.flush();
-        } catch (IOException e) {
-            throw new RigFailure("The server's console is closed. " + tail(), e);
-        }
+        List<String> written = new ArrayList<>(typed);
+        written.add("probe mark " + marks);
+        write(written);
         for (int waited = 0; waited <= ANSWER_TICKS; waited++) {
             List<String> answer = since(from);
             for (int i = 0; i < answer.size(); i++) {
@@ -404,6 +404,17 @@ public final class PaperServer {
             rig.ticks(1);
         }
         throw new RigFailure("The server did not answer the console lines " + typed);
+    }
+
+    private void write(List<String> typed) {
+        try {
+            for (String line : typed) {
+                console.write(line + "\n");
+            }
+            console.flush();
+        } catch (IOException e) {
+            throw new RigFailure("The server's console is closed. " + tail(), e);
+        }
     }
 
     // What the server wrote since a place in its log with the time and level cut off each line.

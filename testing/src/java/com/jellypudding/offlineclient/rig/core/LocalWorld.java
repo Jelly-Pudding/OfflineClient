@@ -226,6 +226,14 @@ public final class LocalWorld extends World {
         });
     }
 
+    // The game takes no tick between the two and has not answered the move by the second.
+    @Override
+    public void land(double x, double y, double z, float yaw, float pitch) {
+        command(move(x, y, z, yaw, pitch));
+        single.getServer().runOnServer(server -> server.getPlayerList().getPlayers().getFirst().resetFallDistance());
+        arrive();
+    }
+
     @Override
     public String blockAt(BlockPos pos) {
         return server(server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(pos).getBlock())

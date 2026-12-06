@@ -19,6 +19,7 @@ import com.jellypudding.offlineclient.util.MoveGate;
 import com.jellypudding.offlineclient.util.PacketBudget;
 import com.jellypudding.offlineclient.util.RotationManager;
 import com.jellypudding.offlineclient.util.ServerInfo;
+import com.jellypudding.offlineclient.util.Tally;
 import com.jellypudding.offlineclient.util.WorldWatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -263,7 +264,7 @@ public final class Fetch extends Module {
         if (found) {
             setEnabled(false);
         } else {
-            disable("Fetch found nothing it could pick up within " + range.getInt() + " blocks.");
+            disable("Fetch found nothing it could pick up within " + Tally.counted(range.getInt(), "block") + ".");
         }
     }
 

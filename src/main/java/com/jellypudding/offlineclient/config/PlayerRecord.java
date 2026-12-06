@@ -328,7 +328,7 @@ public final class PlayerRecord {
         LocalPlayer player = OfflineClient.MC.player;
         if (player != null && at.dimension().equals(ServerInfo.dimension())) {
             double away = player.position().distanceTo(Vec3.atCenterOf(at.pos()));
-            text.append(SEPARATOR).append(Math.round(away)).append(" blocks away");
+            text.append(SEPARATOR).append(Tally.blocks(away)).append(" away");
         }
         return text.append(SEPARATOR).append(ChatUtil.ago(now - at.time())).toString();
     }

@@ -1,31 +1,48 @@
 package com.jellypudding.offlineclient.rig.suite;
 
+import com.jellypudding.offlineclient.config.FindLog;
+import com.jellypudding.offlineclient.config.FindSource;
+import com.jellypudding.offlineclient.config.PlayerLedger;
 import com.jellypudding.offlineclient.gui.ClickGuiScreen;
+import com.jellypudding.offlineclient.gui.DossierScreen;
+import com.jellypudding.offlineclient.gui.FindsScreen;
 import com.jellypudding.offlineclient.gui.HudEditorScreen;
-import com.jellypudding.offlineclient.gui.ModuleRow;
-import com.jellypudding.offlineclient.gui.Panel;
+import com.jellypudding.offlineclient.gui.InspectorScreen;
+import com.jellypudding.offlineclient.gui.NamesTab;
+import com.jellypudding.offlineclient.gui.PeekScreen;
+import com.jellypudding.offlineclient.gui.RecoveryScreen;
+import com.jellypudding.offlineclient.gui.TabScreen;
 import com.jellypudding.offlineclient.gui.TabStrip;
+import com.jellypudding.offlineclient.gui.WaypointsScreen;
+import com.jellypudding.offlineclient.gui.WorldMapScreen;
 import com.jellypudding.offlineclient.hud.HudElement;
 import com.jellypudding.offlineclient.modules.misc.HudModule;
+import com.jellypudding.offlineclient.modules.misc.Inspector;
 import com.jellypudding.offlineclient.rig.RigConfig;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Drawn;
 import com.jellypudding.offlineclient.rig.core.Frames;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.util.Modules;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
+import java.util.UUID;
+import java.util.function.Function;
 
 // Every screen of the client is opened in a world with first run settings and drawn at each GUI
-// scale. A picture of each is kept and each is held to the rules a frame can be held to
-// without eyes.
+// scale. The screens of the client are then drawn again a size larger and in the game's own font.
+// A picture of each is kept and each is held to the rules a frame can be held to without eyes.
 public final class ScreensSuite implements Suite {
 
     private static final String NAME = "Screens";
@@ -35,13 +52,8 @@ public final class ScreensSuite implements Suite {
     private static final String HUD = "HUD";
     private static final String HIDE_IN_DEBUG = "Hide in debug screen";
     private static final String IN_LIST = "In module list";
+    private static final String GUI = "ClickGUI";
     private static final int SEAT_TICKS = 2;
-    private static final String PANELS = "panels";
-    // A module with many sliders. Some of its names are too long for a panel beside a unit.
-    private static final String MANY_SLIDERS = "KillAura";
-    private static final Pattern NUMBER = Pattern.compile("-?[0-9][0-9.]*");
-    private static final Pattern NUMBER_AND_WORD = Pattern.compile("-?[0-9][0-9.]* [a-z ]+");
-    private static final String CUT_MARK = ".";
     // Pieces a player might well have on together. Each has something to show in an empty world
     // or shows a sample of itself in the editor.
     private static final List<String> HANDFUL = List.of("Watermark", "Info bar", "Compass", "Armour",
@@ -50,6 +62,51 @@ public final class ScreensSuite implements Suite {
     private static final String LISTED = "Sprint";
     // What ships switched on and stays out of the Module list until its own switch says otherwise.
     private static final List<String> UNLISTED = List.of("ServerSpoof", "AntiCrash", "Privacy");
+
+    // The size a screen of the client draws at and the font it writes in. Neither follows the scale
+    // of the game. A size of nought leaves the size to the window.
+    private record Look(int size, boolean smooth) {
+
+        private static final Look SHIPPED = new Look(0, true);
+
+        private void wear(Rig rig) {
+            if (size > 0) {
+                rig.client().set(GUI, "Auto size", "off");
+                rig.client().set(GUI, "Size", String.valueOf(size));
+            }
+            rig.client().set(GUI, "Smooth font", smooth ? "on" : "off");
+        }
+
+        private String words() {
+            return (size > 0 ? " at size " + size : "") + (smooth ? "" : " in the game's own font");
+        }
+    }
+
+    // One size above the one a window of the rig asks for.
+    private static final List<Look> LOOKS = List.of(new Look(0, false), new Look(3, true), new Look(3, false));
+
+    private static final String WAYPOINT = "rigpoint";
+    private static final String FINDER = "StashFinder";
+    private static final String STRANGER = "Herobrine";
+    private static final int BOX_TINT = 0xFF8932B8;
+    private static final int BOX_SLOTS = 27;
+    private static final int LEDGER_TICKS = 100;
+
+    // A screen a command or a key opens. Opening it gives it something to show first and hands back
+    // what takes that away again.
+    private record Window(String name, Class<? extends Screen> screen, Function<Rig, Runnable> opens) {
+    }
+
+    private static final List<Window> WINDOWS = List.of(
+        new Window("the waypoints list", WaypointsScreen.class, ScreensSuite::waypoints),
+        new Window("the editor of a waypoint", WaypointsScreen.class, ScreensSuite::waypointEditor),
+        new Window("the finds list", FindsScreen.class, ScreensSuite::finds),
+        new Window("the dossier", DossierScreen.class, ScreensSuite::dossier),
+        new Window("the inspector", InspectorScreen.class, ScreensSuite::inspector),
+        new Window("the world map", WorldMapScreen.class, ScreensSuite::worldMap),
+        new Window("the recovery screen", RecoveryScreen.class, ScreensSuite::recovery),
+        new Window("the Names list of the title screen", TabScreen.class, ScreensSuite::names),
+        new Window("a peek into a box", PeekScreen.class, ScreensSuite::peek));
 
     @Override
     public String name() {
@@ -67,17 +124,12 @@ public final class ScreensSuite implements Suite {
             cases.add(Case.of("the HUD over the debug screen" + at, each -> overDebug(each, scale)));
             cases.add(Case.of("the Module list leaves out what ships switched on" + at,
                 each -> moduleList(each, scale)));
-            cases.add(Case.of("the click GUI" + at, each -> clickGui(each, scale, null)));
-            cases.add(Case.of("a row in a panel gives up the word after its number before its name is cut" + at,
-                each -> sliderRows(each, scale)));
-            for (TabStrip.Tab tab : TabStrip.Tab.values()) {
-                // The HUD tab leaves the click GUI for the editor which has a case of its own.
-                if (tab != TabStrip.Tab.HUD) {
-                    cases.add(Case.of("the " + tab.getLabel() + " tab" + at, each -> clickGui(each, scale, tab)));
-                }
-            }
-            cases.add(Case.of("the HUD editor" + at, each -> hudEditor(each, scale)));
+            cases.addAll(clientScreens(at, scale, Look.SHIPPED));
         }
+        for (Look look : LOOKS) {
+            cases.addAll(clientScreens(look.words(), RigConfig.scales().getFirst(), look));
+        }
+        cases.addAll(GuiPlays.cases());
         List<Case> wanted = rig.wanted(NAME, cases);
         if (wanted.isEmpty()) {
             return;
@@ -95,6 +147,24 @@ public final class ScreensSuite implements Suite {
             rig.act(mc -> mc.debugEntries.setOverlayVisible(false));
             rig.frames().guiScale(scaleBefore);
         }
+    }
+
+    // The click GUI and each of its tabs and the editor of the overlay and every other screen of
+    // the client.
+    private static List<Case> clientScreens(String at, int scale, Look look) {
+        List<Case> cases = new ArrayList<>();
+        cases.add(Case.of("the click GUI" + at, each -> clickGui(each, scale, look, null)));
+        for (TabStrip.Tab tab : TabStrip.Tab.values()) {
+            // The HUD tab leaves the click GUI for the editor which has a case of its own.
+            if (tab != TabStrip.Tab.HUD) {
+                cases.add(Case.of("the " + tab.getLabel() + " tab" + at, each -> clickGui(each, scale, look, tab)));
+            }
+        }
+        cases.add(Case.of("the HUD editor" + at, each -> hudEditor(each, scale, look)));
+        for (Window window : WINDOWS) {
+            cases.add(Case.of(window.name() + at, each -> window(each, scale, look, window)));
+        }
+        return cases;
     }
 
     private static void hud(Rig rig, int scale) {
@@ -189,82 +259,104 @@ public final class ScreensSuite implements Suite {
         }
     }
 
-    private static void clickGui(Rig rig, int scale, TabStrip.Tab tab) {
+    private static void clickGui(Rig rig, int scale, Look look, TabStrip.Tab tab) {
         rig.frames().guiScale(scale);
+        look.wear(rig);
         rig.act(mc -> mc.gui.setScreen(new ClickGuiScreen()));
         rig.ticks(SETTLE_TICKS);
         if (tab != null) {
             choose(rig, tab);
         }
-        String name = (tab == null ? "click gui" : "tab " + tab.getLabel()) + " scale " + scale;
+        String name = (tab == null ? "click gui" : "tab " + tab.getLabel()) + " scale " + scale + look.words();
         audit(rig, picture(rig, name));
     }
 
-    // A panel is narrow. A name that is cut short may only stand beside a bare number. A slider
-    // drops its unit for that and a list drops the word after its count.
-    private static void sliderRows(Rig rig, int scale) {
+    private static void hudEditor(Rig rig, int scale, Look look) {
         rig.frames().guiScale(scale);
-        rig.act(mc -> {
-            ClickGuiScreen gui = new ClickGuiScreen();
-            mc.gui.setScreen(gui);
-            for (Panel panel : panels(gui)) {
-                panel.setCollapsed(false);
-                for (ModuleRow row : panel.getRows()) {
-                    row.setExpanded(row.getModule().getName().equals(MANY_SLIDERS));
-                }
-            }
-        });
-        Frames.Frame frame = picture(rig, "slider rows scale " + scale);
-        List<Drawn> texts = frame.drawn().stream().filter(ScreensSuite::written).toList();
-        int bare = 0;
-        int withUnit = 0;
-        List<String> cut = new ArrayList<>();
-        for (Drawn value : texts) {
-            boolean unit = NUMBER_AND_WORD.matcher(value.text()).matches();
-            if (!unit && !NUMBER.matcher(value.text()).matches()) {
-                continue;
-            }
-            Drawn name = null;
-            for (Drawn other : texts) {
-                boolean left = other.box().top() == value.box().top() && other.box().left() < value.box().left();
-                if (left && (name == null || other.box().left() > name.box().left())) {
-                    name = other;
-                }
-            }
-            if (name == null) {
-                continue;
-            }
-            if (unit) {
-                withUnit++;
-            } else {
-                bare++;
-            }
-            if (unit && name.text().endsWith(CUT_MARK)) {
-                cut.add(name.text() + " beside " + value.text());
-            }
-        }
-        rig.note(withUnit + " rows show a word after their number and " + bare + " show a bare number");
-        rig.expect(withUnit + bare > 0, "No row of " + MANY_SLIDERS + " with a number was drawn");
-        rig.expect(cut.isEmpty(), "A name was cut whilst the word after its number stayed as in " + cut);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Panel> panels(ClickGuiScreen gui) {
-        try {
-            Field panels = ClickGuiScreen.class.getDeclaredField(PANELS);
-            panels.setAccessible(true);
-            return (List<Panel>) panels.get(gui);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("The click GUI has no " + PANELS + " any more", e);
-        }
-    }
-
-    private static void hudEditor(Rig rig, int scale) {
-        rig.frames().guiScale(scale);
+        look.wear(rig);
         rig.act(mc -> mc.gui.setScreen(HudEditorScreen.open()));
-        Frames.Frame frame = picture(rig, "hud editor scale " + scale);
+        Frames.Frame frame = picture(rig, "hud editor scale " + scale + look.words());
         rig.expect(rig.ask(mc -> mc.gui.screen() instanceof HudEditorScreen), "The HUD editor did not open");
         audit(rig, frame);
+    }
+
+    private static void window(Rig rig, int scale, Look look, Window window) {
+        rig.frames().guiScale(scale);
+        look.wear(rig);
+        Runnable tidy = window.opens().apply(rig);
+        try {
+            Frames.Frame frame = picture(rig, window.name() + " scale " + scale + look.words());
+            rig.expect(rig.ask(mc -> window.screen().isInstance(mc.gui.screen())), "No "
+                + window.screen().getSimpleName() + " stands open");
+            audit(rig, frame);
+        } finally {
+            closeScreen(rig);
+            tidy.run();
+        }
+    }
+
+    private static Runnable waypoints(Rig rig) {
+        rig.client().command("waypoint add " + WAYPOINT);
+        rig.act(mc -> WaypointsScreen.open());
+        return () -> rig.client().command("waypoint remove " + WAYPOINT);
+    }
+
+    private static Runnable waypointEditor(Rig rig) {
+        rig.client().command("waypoint add " + WAYPOINT);
+        rig.client().command("waypoint edit " + WAYPOINT);
+        return () -> rig.client().command("waypoint remove " + WAYPOINT);
+    }
+
+    private static Runnable finds(Rig rig) {
+        FindLog log = rig.ask(mc -> FindSource.named(FINDER));
+        BlockPos here = rig.ask(mc -> mc.player.blockPosition());
+        rig.act(mc -> log.add(here, "Stash", "12 chests and 3 shulker boxes"));
+        rig.client().command("finds");
+        return () -> rig.act(mc -> log.clearDimension());
+    }
+
+    // The records are read from their file off the main thread. A player forgotten by hand stays
+    // forgotten until the game starts again and every look gets a stranger of its own.
+    private static Runnable dossier(Rig rig) {
+        UUID id = UUID.randomUUID();
+        rig.until("the records of players to be read", LEDGER_TICKS, mc -> PlayerLedger.INSTANCE.ready());
+        rig.act(mc -> PlayerLedger.INSTANCE.recordOf(id, STRANGER, System.currentTimeMillis()));
+        rig.act(mc -> DossierScreen.open());
+        return () -> rig.act(mc -> PlayerLedger.INSTANCE.forgetPlayer(id));
+    }
+
+    // The sheet of the player itself. It wears and holds nothing and still fills every row.
+    private static Runnable inspector(Rig rig) {
+        rig.act(mc -> InspectorScreen.open(Modules.get(Inspector.class), mc.player));
+        return () -> { };
+    }
+
+    private static Runnable worldMap(Rig rig) {
+        rig.client().enable("WorldMap");
+        rig.ticks(SETTLE_TICKS);
+        rig.controls().press(InputConstants.KEY_M);
+        return () -> { };
+    }
+
+    private static Runnable recovery(Rig rig) {
+        rig.act(mc -> mc.gui.setScreen(new RecoveryScreen(null)));
+        return () -> { };
+    }
+
+    private static Runnable names(Rig rig) {
+        rig.act(mc -> mc.gui.setScreen(new TabScreen(null, "Names", new NamesTab())));
+        return () -> { };
+    }
+
+    private static Runnable peek(Rig rig) {
+        rig.act(mc -> {
+            List<ItemStack> items = new ArrayList<>();
+            for (int slot = 0; slot < BOX_SLOTS; slot++) {
+                items.add(slot % 2 == 0 ? new ItemStack(Items.DIAMOND, slot + 1) : ItemStack.EMPTY);
+            }
+            mc.gui.setScreen(new PeekScreen(null, Component.literal("Shulker Box"), items, BOX_TINT));
+        });
+        return () -> { };
     }
 
     // The click GUI keeps the choice of a tab to itself. A click on the strip ends in this call.

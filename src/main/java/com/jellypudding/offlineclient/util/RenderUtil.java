@@ -166,11 +166,20 @@ public final class RenderUtil {
 
     public static void toggle(GuiGraphicsExtractor context, int x, int y, int w, int h,
                              boolean on, int onColor, int offColor, int knobColor) {
-        roundedRect(context, x, y, x + w, y + h, h / 2, on ? onColor : offColor);
+        capsule(context, x, y, w, h, on ? onColor : offColor);
         context.guiRenderState.up();
-        int knob = h - 4;
-        int knobX = on ? x + w - 2 - knob : x + 2;
-        roundedRect(context, knobX, y + 2, knobX + knob, y + 2 + knob, knob / 2, knobColor);
+        int knob = h - 2;
+        capsule(context, on ? x + w - 1 - knob : x + 1, y + 1, knob, knob, knobColor);
+    }
+
+    // A bar that ends in two half circles. As wide as it is tall it is a disc.
+    private static void capsule(GuiGraphicsExtractor context, int x, int y, int w, int h, int color) {
+        double half = h / 2.0;
+        for (int row = 0; row < h; row++) {
+            double fromMiddle = row + 0.5 - half;
+            int inset = (int) Math.round(half - Math.sqrt(half * half - fromMiddle * fromMiddle));
+            context.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
     }
 
     public static final int CHEVRON_WIDTH = 6;
@@ -195,6 +204,13 @@ public final class RenderUtil {
             }
         }
         return false;
+    }
+
+    // The same mark turned to point right at what opens beside a row.
+    public static void sideChevron(GuiGraphicsExtractor context, int x, int y, int color) {
+        for (int i = 0; i < CHEVRON_HEIGHT; i++) {
+            context.fill(x + i, y + i, x + i + 1, y + CHEVRON_WIDTH - i, color);
+        }
     }
 
     // The widest row sits at the open end.

@@ -22,6 +22,7 @@ import com.jellypudding.offlineclient.util.KillTracker;
 import com.jellypudding.offlineclient.util.Lagback;
 import com.jellypudding.offlineclient.util.MoveGate;
 import com.jellypudding.offlineclient.util.OwnDigs;
+import com.jellypudding.offlineclient.util.OwnId;
 import com.jellypudding.offlineclient.util.OwnSimulation;
 import com.jellypudding.offlineclient.util.PearlOwners;
 import com.jellypudding.offlineclient.util.PlayerStats;
@@ -41,7 +42,7 @@ public enum OfflineClient {
     INSTANCE;
 
     public static final String NAME = "OfflineClient";
-    public static final String VERSION = "0.19.0";
+    public static final String VERSION = "0.20.0";
     public static final String SERVER_NAME = "minecraftoffline.net";
 
     // Read again in init. A class that loads before the game is built would keep a null.
@@ -86,6 +87,7 @@ public enum OfflineClient {
         eventBus.register(UseBudget.INSTANCE);
         eventBus.register(BreakSlots.INSTANCE);
         eventBus.register(OwnDigs.INSTANCE);
+        eventBus.register(OwnId.INSTANCE);
         eventBus.register(OwnSimulation.INSTANCE);
         eventBus.register(UseClick.INSTANCE);
         eventBus.register(AntiCheatGuess.INSTANCE);

@@ -43,6 +43,11 @@ public final class Tally {
         return String.join(" ", parts.subList(0, parts.size() - 1)) + " and " + parts.getLast();
     }
 
+    // A distance in whole blocks such as 1 block or 340 blocks.
+    public static String blocks(double distance) {
+        return counted(Math.clamp(Math.round(distance), 0, Integer.MAX_VALUE), "block");
+    }
+
     // A number and a name such as 3 shulker boxes 2 torches or 2 chiseled bookshelves.
     public static String counted(int count, String name) {
         if (count == 1) {

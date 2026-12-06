@@ -26,6 +26,7 @@ import com.jellypudding.offlineclient.util.Notice;
 import com.jellypudding.offlineclient.util.RenderUtil;
 import com.jellypudding.offlineclient.util.RepostGate;
 import com.jellypudding.offlineclient.util.ServerInfo;
+import com.jellypudding.offlineclient.util.Tally;
 import com.jellypudding.offlineclient.util.TrackedPlace;
 import com.jellypudding.offlineclient.util.WorldWatch;
 import net.minecraft.core.BlockPos;
@@ -360,7 +361,7 @@ public final class EyeTracker extends Module implements FindSource, Leak.Source 
     }
 
     private static String detailOf(Target target, BearingFix place) {
-        return target.corner != null ? "stairs down" : "give or take " + Math.round(place.radius()) + " blocks";
+        return target.corner != null ? "stairs down" : "give or take " + Tally.blocks(place.radius());
     }
 
     private void log(Target target, BearingFix place, long now) {

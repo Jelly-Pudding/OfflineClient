@@ -3,7 +3,7 @@ package com.jellypudding.offlineclient.modules.hunting;
 import com.jellypudding.offlineclient.config.FindLog;
 import com.jellypudding.offlineclient.config.FindSource;
 import com.jellypudding.offlineclient.event.Subscribe;
-import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
+import com.jellypudding.offlineclient.event.events.PacketHandledEvent;
 import com.jellypudding.offlineclient.event.events.Render2DEvent;
 import com.jellypudding.offlineclient.event.events.Render3DEvent;
 import com.jellypudding.offlineclient.event.events.TickEvent;
@@ -370,7 +370,7 @@ public final class BaseFinder extends Module implements FindSource, ChunkPaint {
     }
 
     @Subscribe
-    private void onPacketReceive(PacketReceiveEvent event) {
+    private void onPacketHandled(PacketHandledEvent event) {
         scanner.markChanged(event.getPacket());
         glowScanner.markChanged(event.getPacket());
     }

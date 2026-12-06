@@ -99,6 +99,7 @@
     "OptionInstanceMixin",
     "OptionsMixin",
     "PacketBundlerMixin",
+    "PacketProcessorMixin",
     "ParticleEngineMixin",
     "PauseScreenMixin",
     "PlayerMixin",
