@@ -13,6 +13,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -164,13 +165,31 @@ public final class PlayerSuite implements Suite {
     }
 
     // A fire lit in the player's own block. Left alone a player burns for eight seconds after it.
+    // The module has the flames out a tick after the game shows them and a look between two ticks
+    // can come too late for them. The ticks that end in flames are counted as they end.
     private void autoExtinguish(Rig rig) {
         Props.hold(rig, 0, "water_bucket");
         rig.client().enable("AutoExtinguish");
-        rig.world().setBlock(home, "fire");
-        rig.until("the player to catch fire", ACT_TICKS, mc -> mc.player.isOnFire());
-        int took = rig.until("the player to be put out", ACT_TICKS, mc -> !mc.player.isOnFire());
-        rig.note("The player burnt for " + took + " ticks");
+        int[] burnt = {0};
+        Object tap = new Object() {
+            @Subscribe
+            private void onTick(ClientTickEvent event) {
+                LocalPlayer player = OfflineClient.MC.player;
+                if (player != null && player.isOnFire()) {
+                    burnt[0]++;
+                }
+            }
+        };
+        rig.act(mc -> OfflineClient.INSTANCE.getEventBus().register(tap));
+        try {
+            rig.world().setBlock(home, "fire");
+            rig.until("the player to catch fire", ACT_TICKS, mc -> burnt[0] > 0);
+            rig.until("the player to be put out", ACT_TICKS, mc -> !mc.player.isOnFire());
+        } finally {
+            rig.act(mc -> OfflineClient.INSTANCE.getEventBus().unregister(tap));
+        }
+        Props.await(rig, "the server to lose the fire", ACT_TICKS, () -> !rig.world().blockAt(home).endsWith(":fire"));
+        rig.note("The player burnt for " + burnt[0] + " ticks");
     }
 
     private void autoRespawn(Rig rig) {

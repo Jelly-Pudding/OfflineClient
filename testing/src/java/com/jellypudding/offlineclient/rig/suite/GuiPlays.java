@@ -1,5 +1,6 @@
 package com.jellypudding.offlineclient.rig.suite;
 
+import com.google.gson.JsonObject;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.friend.FriendManager;
 import com.jellypudding.offlineclient.gui.ClickGuiScreen;
@@ -10,8 +11,6 @@ import com.jellypudding.offlineclient.gui.LatchedScale;
 import com.jellypudding.offlineclient.gui.ListPickerScreen;
 import com.jellypudding.offlineclient.gui.Panel;
 import com.jellypudding.offlineclient.gui.PanelFrame;
-import com.jellypudding.offlineclient.gui.SettingBlock;
-import com.jellypudding.offlineclient.gui.SettingsCard;
 import com.jellypudding.offlineclient.gui.TabStrip;
 import com.jellypudding.offlineclient.gui.WindowGuiScreen;
 import com.jellypudding.offlineclient.hud.HudElement;
@@ -27,8 +26,10 @@ import com.jellypudding.offlineclient.rig.core.Frames;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.RigFailure;
 import com.jellypudding.offlineclient.setting.BoolSetting;
+import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.PickList;
+import com.jellypudding.offlineclient.setting.Setting;
 import com.jellypudding.offlineclient.util.Modules;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
@@ -38,15 +39,19 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
-// What a player does in the click GUI. The settings of a module open in a card beside its panel
-// and every case reads the frame for what a player would see there. The game's own scale is held
-// at the size of the GUI. One pixel of a frame is then one pixel of the layout.
+// What a player does in the click GUI. The settings of a module open under its row inside its
+// panel and every case reads the frame for what a player would see there. The game's own scale is
+// held at the size of the GUI. One pixel of a frame is then one pixel of the layout.
 final class GuiPlays {
 
     private static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
@@ -63,16 +68,21 @@ final class GuiPlays {
     // The list of the editor of the overlay.
     private static final String PIECES = "panel";
     private static final String CUT_MARK = "…";
+    private static final String SPACE = " ";
     private static final String CROSS = "×";
-    private static final String CARD = "card";
     private static final String FAVOURITES = "Favourites";
     // From the right edge of a panel in onto the star of a row.
     private static final int STAR_INSET = 20;
     private static final String PANELS = "panels";
-    // The last row of every module's settings.
-    private static final String BIND = "Bind";
-    private static final int MOST_SCROLLS = 12;
     private static final int SCROLL_NOTCHES = -6;
+    // The furthest one notch of the wheel moves a list.
+    private static final int NOTCH_REACH = 32;
+    // What two frames of a sweep share. No row is taller.
+    private static final int SWEEP_LAP = 64;
+    private static final int MOST_SWEEP_WHEELS = 600;
+    private static final int TALL = 4000;
+    private static final String OPEN_PIECES = "expanded";
+    private static final String LONGEST_CHOICES = " and every choice at its longest";
     private static final int MOST_TOLD = 8;
     // A step of the wheel shorter than the shortest list is tall. No row is passed over.
     private static final int ROW_NOTCHES = -4;
@@ -108,29 +118,32 @@ final class GuiPlays {
                 GuiPlays::searchClick),
             play("a pull at the edge of a panel widens it and a right click there puts it back",
                 GuiPlays::panelResize),
-            play("a right click on a module opens its settings beside the panel and Escape shuts them",
-                GuiPlays::card),
-            play("the settings follow a drag of their band and their cross shuts them", GuiPlays::cardDrag),
+            play("a right click on a module opens its settings under its row and a second one shuts them",
+                GuiPlays::inline),
+            play("a name too long for its row runs on to a second line and every line of it takes a click",
+                GuiPlays::longNames),
             play("a changed switch goes back on a middle click and through the reset row", GuiPlays::resets),
+            play("the chip of a key with a long name stays inside its row", GuiPlays::longBind),
             play("a press puts the help beside the pointer away until the pointer moves on", GuiPlays::helpGivesWay),
             play("the help of a piece of the overlay gives way to its settings", GuiPlays::helpGivesWayToPiece),
             play("no help shows whilst a slider is held", GuiPlays::helpWaits),
-            play("the settings of every module show every word in full", GuiPlays::everyCard),
+            play("the settings of every module show every word in full", GuiPlays::everyBlock),
             play("the settings of every piece of the overlay show every word in full", GuiPlays::everyPiece),
             play("a choice lists what it offers and takes the one that is clicked", GuiPlays::choice),
             play("a colour opens its bars and takes a typed code", GuiPlays::colour),
-            play("the settings stay on the screen in every size of window", GuiPlays::cardFits),
             play("the window style shows the settings of a module under its row", GuiPlays::windowStyle),
             play("the window style lists a category from its sidebar and switches a module by its row",
                 GuiPlays::windowRows),
             play("the list picker moves an entry from one list to the other", GuiPlays::picker),
-            play("a search opens the settings of a match", GuiPlays::searchCard),
+            play("a search opens the settings of a match under its row", GuiPlays::searchSettings),
             play("a slider goes where it is pressed and takes a typed number", GuiPlays::slider),
             play("a drag of the bar beside a panel scrolls its rows", GuiPlays::scrollBar),
             play("the wheel leaves the rows be whilst a slider is held", GuiPlays::wheelWaits),
             play("the wheel scrolls a GUI that opened with the left button down", GuiPlays::wheelAfterHeldOpen),
             play("a panel follows a drag of its band and a right click shuts it", GuiPlays::panelDrag),
             play("the settings of a piece of the overlay leave its name out of every row", GuiPlays::pieceRows),
+            play("the overlay list grows by the options of an opened piece and gives the room back",
+                GuiPlays::listGrows),
             play("a click on a piece of the overlay switches it on and a drag moves it", GuiPlays::pieceClick));
     }
 
@@ -308,32 +321,6 @@ final class GuiPlays {
             + (back[2] - back[0]) + " wide and not " + (before[2] - before[0]));
     }
 
-    private static void cardDrag(Rig rig) {
-        fresh(rig, WIDTH, HEIGHT);
-        open(rig, ClickGuiScreen::new);
-        String name = "TriggerBot";
-        click(rig, find(look(rig, "panels"), name), RIGHT);
-        Drawn title = last(look(rig, "card"), name);
-        aim(rig, title);
-        rig.controls().holdMouse(LEFT);
-        rig.ticks(1);
-        rig.controls().pointer(title.shown().left() + 2 + DRAG, middle(title) + DRAG);
-        rig.ticks(2);
-        rig.controls().releaseMouse(LEFT);
-        Drawn moved = last(look(rig, "card moved"), name);
-        rig.expect(moved.shown().left() == title.shown().left() + DRAG
-            && moved.shown().top() == title.shown().top() + DRAG, "The card went from " + title.shown() + " to "
-            + moved.shown());
-        // The band let go of the pointer.
-        rig.controls().pointer(title.shown().left() + 2, middle(title));
-        rig.ticks(2);
-        Frames.Frame left = look(rig, "card let go");
-        rig.expect(last(left, name).shown().equals(moved.shown()), "The card still followed the pointer after"
-            + " the button was let go");
-        click(rig, last(left, CROSS), LEFT);
-        rig.expect(!cardOf(look(rig, "card shut by its cross"), name), "A click on the cross left the settings open");
-    }
-
     // The reset row asks for a second click. Ctrl Z brings back what it took.
     private static void resets(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
@@ -342,14 +329,16 @@ final class GuiPlays {
         String row = "Hover";
         click(rig, find(look(rig, "panels"), module), RIGHT);
         String start = rig.client().valueOf(module, row);
-        click(rig, last(look(rig, "card"), row), LEFT);
+        click(rig, last(look(rig, "settings"), row), LEFT);
         String flipped = rig.client().valueOf(module, row);
         rig.expect(!flipped.equals(start), "A click on a switch left it " + start);
         click(rig, last(look(rig, "switch flipped"), row), MIDDLE);
         rig.expect(rig.client().valueOf(module, row).equals(start), "A middle click left the switch " + flipped);
 
         click(rig, last(look(rig, "switch back"), row), LEFT);
-        click(rig, find(look(rig, "switch flipped again"), "Reset settings"), LEFT);
+        // A narrow panel leaves the second word out.
+        Frames.Frame changed = look(rig, "switch flipped again");
+        click(rig, find(changed, changed.texts().contains("Reset settings") ? "Reset settings" : "Reset"), LEFT);
         rig.expect(rig.client().valueOf(module, row).equals(flipped), "One click on the reset row was enough");
         click(rig, find(look(rig, "reset asked for"), "Click again"), LEFT);
         rig.expect(rig.client().valueOf(module, row).equals(start), "The reset row left the switch " + flipped);
@@ -357,6 +346,29 @@ final class GuiPlays {
         rig.ticks(SETTLE_TICKS);
         rig.expect(rig.client().valueOf(module, row).equals(flipped), "Ctrl Z did not bring back what the reset"
             + " took");
+    }
+
+    // A key held with every modifier has a name longer than a panel is wide.
+    private static void longBind(Rig rig) {
+        fresh(rig, WIDTH, HEIGHT);
+        String module = "TriggerBot";
+        String title = Category.COMBAT.getDisplayName();
+        rig.client().command("bind " + Setting.idFor(module) + " ctrl+alt+shift+k");
+        try {
+            String key = rig.ask(mc -> rig.client().module(module).getKeybind().getValueString());
+            open(rig, ClickGuiScreen::new);
+            click(rig, find(look(rig, "panels"), module), RIGHT);
+            Drawn name = bring(rig, screen -> panel(screen, title), "Bind").getFirst();
+            // The chip breaks the name after a plus.
+            List<List<Drawn>> chips = everyLinesOf(look(rig, "a long bind"), key, "");
+            rig.expect(!chips.isEmpty(), "No chip shows every part of the key " + key);
+            for (Drawn line : chips.getLast()) {
+                rig.expect(line.box().left() >= name.box().left(), "The chip of " + key + " writes " + line.text()
+                    + " from " + line.box().left() + " and its row begins at " + name.box().left());
+            }
+        } finally {
+            rig.client().command("bind " + Setting.idFor(module) + " none");
+        }
     }
 
     private static boolean apart(int[] one, int[] other) {
@@ -460,7 +472,8 @@ final class GuiPlays {
         });
         for (Module module : longest) {
             String name = module.getName();
-            Drawn row = bring(rig, module.getCategory().getDisplayName(), name);
+            String title = module.getCategory().getDisplayName();
+            Drawn row = bring(rig, screen -> panel(screen, title), name).getFirst();
             rig.controls().pointer(row.shown().left() + 2, middle(row));
             rig.ticks(SETTLE_TICKS);
             Drawn hovered = find(rig.frames().glance(), name);
@@ -469,21 +482,46 @@ final class GuiPlays {
         }
     }
 
-    // Wheels a panel down until one of its rows shows.
-    private static Drawn bring(Rig rig, String title, String name) {
-        int[] box = rig.ask(mc -> panel(mc.gui.screen(), title).bounds());
+    // Wheels a list down until it shows a name whole. A name that runs on comes back line by line.
+    // The overlay behind a list can hold the same words and the list is drawn after it.
+    private static List<Drawn> bring(Rig rig, Function<Screen, PanelFrame> list, String name) {
+        int[] box = rig.ask(mc -> list.apply(mc.gui.screen()).bounds());
         for (int wheel = 0; wheel <= MOST_WHEELS; wheel++) {
             rig.controls().parkPointer();
             rig.ticks(1);
-            List<Drawn> rows = rig.frames().glance().drawn().stream()
-                .filter(each -> each.isText() && each.text().equals(name) && !each.shown().isEmpty()).toList();
-            if (!rows.isEmpty()) {
-                return rows.getFirst();
+            List<List<Drawn>> written = everyLinesOf(rig.frames().glance(), name, SPACE);
+            if (!written.isEmpty() && written.getLast().stream().allMatch(line -> line.shown().equals(line.box()))) {
+                return written.getLast();
             }
             rig.controls().pointer(box[0] + BAR_INSET, box[1] + GuiTheme.HEADER_HEIGHT + BAR_INSET);
             rig.controls().scroll(ROW_NOTCHES);
         }
-        throw new RigFailure("No row of " + title + " shows " + name);
+        throw new RigFailure("No row of the list shows " + name);
+    }
+
+    // The texts a frame draws one after the other that read as these words once they are joined.
+    // Empty where the frame does not write them.
+    private static List<Drawn> linesOf(Frames.Frame frame, String words) {
+        List<List<Drawn>> written = everyLinesOf(frame, words, SPACE);
+        return written.isEmpty() ? List.of() : written.getFirst();
+    }
+
+    // Every run of texts drawn one after the other that reads as these words with the glue between
+    // them.
+    private static List<List<Drawn>> everyLinesOf(Frames.Frame frame, String words, String glue) {
+        List<Drawn> texts = frame.drawn().stream().filter(each -> each.isText() && !each.shown().isEmpty()).toList();
+        List<List<Drawn>> written = new ArrayList<>();
+        for (int from = 0; from < texts.size(); from++) {
+            StringBuilder joined = new StringBuilder(texts.get(from).text());
+            int next = from + 1;
+            while (next < texts.size() && joined.length() < words.length()) {
+                joined.append(glue).append(texts.get(next++).text());
+            }
+            if (joined.toString().equals(words)) {
+                written.add(texts.subList(from, next));
+            }
+        }
+        return written;
     }
 
     private static void everyPieceRow(Rig rig) {
@@ -507,45 +545,84 @@ final class GuiPlays {
         return rig.ask(mc -> LatchedScale.guiScale() * mc.getWindow().getGuiScale());
     }
 
-    private static void card(Rig rig) {
+    // The settings of a module are part of its panel. They open under its row and stay clear of
+    // the scroll bar. Several can lie open at once and what lay open comes back with the GUI.
+    private static void inline(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, ClickGuiScreen::new);
+        String title = Category.COMBAT.getDisplayName();
         String first = "TriggerBot";
         String second = "KillAura";
-        click(rig, find(look(rig, "panels"), first), RIGHT);
-        Frames.Frame opened = look(rig, "card of the first");
-        rig.expect(cardOf(opened, first), "A right click on " + first + " showed no settings");
-        int[] panel = rig.ask(mc -> panel(mc.gui.screen(), Category.COMBAT.getDisplayName()).bounds());
-        rig.expect(last(opened, first).box().left() >= panel[2], "The settings lie over the panel they came from");
+        String top = "Range";
+        Frames.Frame shut = look(rig, "panels");
+        rig.expect(!shut.texts().contains(top), "Settings show before any module was opened");
+        Drawn row = find(shut, first);
+        click(rig, row, RIGHT);
+        Frames.Frame opened = look(rig, "settings of the first");
+        int[] box = rig.ask(mc -> panel(mc.gui.screen(), title).bounds());
+        Drawn setting = find(opened, top);
+        rig.expect(setting.box().left() > box[0] && setting.box().right() < box[2]
+            && setting.box().top() >= row.box().bottom(), "The settings of " + first
+            + " do not lie under its row in its panel. " + top + " stands at " + setting.box());
+        List<String> wide = opened.drawn().stream().filter(Drawn::isText)
+            .filter(text -> !text.shown().isEmpty() && text.box().left() >= box[0] && text.box().left() < box[2]
+                && text.box().top() >= box[1] && text.box().top() < box[3]
+                && text.box().right() > box[2] - 1 - GuiTheme.SCROLL_GUTTER)
+            .map(Drawn::text).toList();
+        rig.expect(wide.isEmpty(), "These words of the panel run under its scroll bar " + wide);
+        sound(rig, opened, "a panel with the settings of a module open");
 
         // The arrow at the end of a row.
-        rig.controls().pointer(panel[2] - 12, middle(find(opened, second)));
-        rig.ticks(1);
-        rig.controls().click(LEFT);
-        Frames.Frame moved = look(rig, "card of the second");
-        rig.expect(cardOf(moved, second), "The arrow of " + second + " showed no settings");
-        rig.expect(!cardOf(moved, first), "The settings of " + first + " stayed open");
-
-        // The switch sits left of the cross.
-        Drawn cross = last(moved, CROSS);
-        rig.controls().pointer(cross.box().left() - 12, middle(cross));
+        rig.controls().pointer(box[2] - 12, middle(find(opened, second)));
         rig.ticks(1);
         rig.controls().click(LEFT);
         rig.ticks(SETTLE_TICKS);
-        rig.expect(rig.client().isOn(second), "The switch on the card left " + second + " off");
+        look(rig, "settings of both");
+        rig.expect(Set.copyOf(openIn(rig, title)).equals(Set.of(first, second)), "The arrow of " + second
+            + " left open " + openIn(rig, title));
+
+        click(rig, find(look(rig, "both open"), second), RIGHT);
+        rig.expect(openIn(rig, title).equals(List.of(first)), "A second right click on " + second + " left open "
+            + openIn(rig, title));
 
         rig.controls().press(InputConstants.KEY_ESCAPE);
-        rig.expect(!look(rig, "card shut").texts().contains(CROSS), "Escape left the settings open");
-        rig.expect(rig.ask(mc -> mc.gui.screen() instanceof ClickGuiScreen), "Escape shut the whole GUI at once");
-        rig.controls().press(InputConstants.KEY_ESCAPE);
         rig.ticks(SETTLE_TICKS);
-        rig.expect(rig.ask(mc -> mc.gui.screen() == null), "A second Escape left the GUI open");
+        rig.expect(rig.ask(mc -> mc.gui.screen() == null), "Escape left the GUI open");
+        open(rig, ClickGuiScreen::new);
+        rig.expect(openIn(rig, title).equals(List.of(first)), "The GUI came back with " + openIn(rig, title)
+            + " open and not with " + first);
+        rig.expect(look(rig, "settings come back").texts().contains(top), "No settings show after the GUI came back");
     }
 
-    // A card is headed by its cross and the name of its module. The row in the panel holds the
-    // name a second time.
-    private static boolean cardOf(Frames.Frame frame, String module) {
-        return count(frame, CROSS) > 0 && count(frame, module) >= 2;
+    private static List<String> openIn(Rig rig, String title) {
+        return rig.ask(mc -> panel(mc.gui.screen(), title).openModules());
+    }
+
+    // A panel is too narrow for many a name. Every word of it still shows and a click on any of
+    // its lines is a click on the setting.
+    private static void longNames(Rig rig) {
+        String module = "TriggerBot";
+        String row = "Attack whilst blocking";
+        String title = Category.COMBAT.getDisplayName();
+        for (String smooth : FONTS) {
+            rig.client().set(GUI, SMOOTH_FONT, smooth);
+            fresh(rig, WIDTH, HEIGHT);
+            open(rig, ClickGuiScreen::new);
+            click(rig, find(look(rig, "panels"), module), RIGHT);
+            List<Drawn> lines = bring(rig, screen -> panel(screen, title), row);
+            look(rig, "a long name with the smooth font " + smooth);
+            rig.expect(lines.size() > 1, row + " stands on one line with the smooth font " + smooth
+                + ". This case needs a longer name");
+            String before = rig.client().valueOf(module, row);
+            click(rig, lines.getFirst(), LEFT);
+            String flipped = rig.client().valueOf(module, row);
+            rig.expect(!flipped.equals(before), "A click on the first line of " + row + " left it " + before
+                + " with the smooth font " + smooth);
+            click(rig, lines.getLast(), LEFT);
+            rig.expect(rig.client().valueOf(module, row).equals(before), "A click on the last line of " + row
+                + " left it " + flipped + " with the smooth font " + smooth);
+            rig.act(mc -> mc.gui.setScreen(null));
+        }
     }
 
     private static long count(Frames.Frame frame, String words) {
@@ -557,24 +634,24 @@ final class GuiPlays {
     private static void helpGivesWay(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, ClickGuiScreen::new);
-        Module first = rig.client().module("KillAura");
-        Module second = rig.client().module("TriggerBot");
+        Module first = rig.client().module("TriggerBot");
+        Module above = rig.client().module("KillAura");
         aim(rig, find(look(rig, "panels"), first.getName()));
         rig.expect(written(look(rig, "help of a row"), first.getDescription()) == 1,
             "A row under the pointer shows no help");
         rig.controls().click(RIGHT);
-        // The card says what its module does in a line of its own.
-        Frames.Frame opened = look(rig, "card with no help over it");
-        rig.expect(written(opened, first.getDescription()) == 1,
-            "The help of a row lies over the card it has just opened");
-        aim(rig, find(opened, second.getName()));
-        rig.expect(written(look(rig, "help of the next row"), second.getDescription()) == 1,
+        Frames.Frame opened = look(rig, "settings with no help over them");
+        rig.expect(opened.texts().contains("Range"), "A right click on a row opened no settings");
+        rig.expect(written(opened, first.getDescription()) == 0,
+            "The help of a row lies over the settings it has just opened");
+        aim(rig, find(opened, above.getName()));
+        rig.expect(written(look(rig, "help of the next row"), above.getDescription()) == 1,
             "The help stayed away once the pointer had moved on");
-        opensClear(rig, opened, first, "Rotate");
+        opensClear(rig, opened, first, "Priority");
 
         Module gui = rig.client().module(GUI);
-        click(rig, find(look(rig, "card of a choice"), GUI), RIGHT);
-        opensClear(rig, look(rig, "card of a colour"), gui, "Accent");
+        click(rig, find(look(rig, "settings of a choice"), GUI), RIGHT);
+        opensClear(rig, look(rig, "settings of a colour"), gui, "Accent");
     }
 
     // The editor of the overlay draws its own help and has to keep the same rule.
@@ -586,14 +663,15 @@ final class GuiPlays {
         rig.expect(written(look(rig, "help of a piece"), piece.getDescription()) == 1,
             "A piece under the pointer shows no help");
         rig.controls().click(RIGHT);
-        rig.expect(written(look(rig, "card of a piece with no help over it"), piece.getDescription()) == 1,
-            "The help of a piece lies over the card it has just opened");
+        rig.expect(written(look(rig, "options of a piece with no help over them"), piece.getDescription()) == 0,
+            "The help of a piece lies over the options it has just opened");
     }
 
-    // Rests on a row of the open card and clicks it. The help shows before the click and not after.
-    private static void opensClear(Rig rig, Frames.Frame card, Module module, String row) {
+    // Rests on a row of the open settings and clicks it. The help shows before the click and not
+    // after.
+    private static void opensClear(Rig rig, Frames.Frame settings, Module module, String row) {
         String help = rig.ask(mc -> module.getSetting(row).getDescription());
-        aim(rig, find(card, row));
+        aim(rig, find(settings, row));
         rig.expect(written(look(rig, "help of " + row), help) == 1, "The row " + row
             + " under the pointer shows no help");
         rig.controls().click(LEFT);
@@ -608,7 +686,7 @@ final class GuiPlays {
         Module module = rig.client().module("KillAura");
         click(rig, find(look(rig, "panels"), module.getName()), RIGHT);
         String help = module.getSetting("Range").getDescription();
-        Drawn name = find(look(rig, "card"), "Range");
+        Drawn name = find(look(rig, "settings"), "Range");
         rig.controls().pointer(name.shown().left() + 1, name.shown().bottom() + TRACK_BELOW);
         rig.ticks(1);
         rig.controls().holdMouse(LEFT);
@@ -619,80 +697,140 @@ final class GuiPlays {
         }
     }
 
-    // How often a frame writes these words out in full over one line or more. The card of a module
-    // writes what the module does once. The help beside the pointer writes it once more.
+    // How often a frame writes these words out in full over one line or more. The help beside the
+    // pointer does that with what a row is for.
     private static int written(Frames.Frame frame, String words) {
-        List<String> texts = frame.drawn().stream().filter(each -> each.isText() && !each.shown().isEmpty())
-            .map(Drawn::text).toList();
-        int count = 0;
-        for (int from = 0; from < texts.size(); from++) {
-            StringBuilder joined = new StringBuilder(texts.get(from));
-            for (int next = from + 1; next < texts.size() && joined.length() < words.length(); next++) {
-                joined.append(' ').append(texts.get(next));
-            }
-            if (joined.toString().equals(words)) {
-                count++;
-            }
-        }
-        return count;
+        return everyLinesOf(frame, words, SPACE).size();
     }
 
-    private static void everyCard(Rig rig) {
-        readCards(rig, ClickGuiScreen::new, rig.client().modules(), Module::getName, SettingBlock::of, true);
-    }
-
-    private static void everyPiece(Rig rig) {
-        List<HudElement> pieces = rig.ask(mc -> Modules.get(HudModule.class).getManager().all());
-        readCards(rig, HudEditorScreen::open, pieces, HudElement::getName, SettingBlock::of, false);
-    }
-
-    // A window twice as tall shows nearly every card whole. The few that still scroll are wheeled
-    // down to their last row.
-    private static <T> void readCards(Rig rig, Supplier<Screen> screen, List<T> owners, Function<T, String> name,
-                                      Function<T, SettingBlock> block, boolean endsWithBind) {
+    // Every module of a panel lies open at once and the panel is wheeled from its first row to
+    // its last. A window twice as tall shows more of it in a frame. The second reading has every
+    // choice at its longest word.
+    private static void everyBlock(Rig rig) {
         rig.client().set(GUI, "Auto size", "off");
-        fresh(rig, WIDTH, HEIGHT * 2);
-        List<String> faults = new ArrayList<>();
+        List<Module> modules = rig.client().modules();
+        Set<String> faults = new LinkedHashSet<>();
+        int frames = readPanels(rig, modules, "", faults);
+        // The style of the ClickGUI stays. It would put another screen in place of this one.
+        Map<EnumSetting<?>, Integer> chosen = lengthen(rig, modules.stream()
+            .filter(module -> !module.getName().equals(GUI)).flatMap(module -> module.allSettings().stream()).toList());
+        try {
+            frames += readPanels(rig, modules, LONGEST_CHOICES, faults);
+        } finally {
+            rig.act(mc -> chosen.forEach(EnumSetting::choose));
+        }
+        rig.note("The settings of " + modules.size() + " modules were read in either font in " + frames + " frames");
+        faults.forEach(rig::note);
+        rig.expect(faults.isEmpty(), faults.size() + " faults. " + told(List.copyOf(faults)));
+    }
+
+    private static int readPanels(Rig rig, List<Module> modules, String state, Set<String> faults) {
         int frames = 0;
         for (String smooth : FONTS) {
             rig.client().set(GUI, SMOOTH_FONT, smooth);
-            open(rig, screen);
-            for (T owner : owners) {
-                rig.act(mc -> card(mc.gui.screen()).toggle(block.apply(owner), 0, 0, 0));
-                frames += sweep(rig, name.apply(owner) + " with the smooth font " + smooth, endsWithBind, faults);
+            fresh(rig, WIDTH, HEIGHT * 2);
+            open(rig, ClickGuiScreen::new);
+            for (Category category : Category.values()) {
+                String title = category.getDisplayName();
+                List<String> names = modules.stream().filter(module -> module.getCategory() == category)
+                    .map(Module::getName).toList();
+                rig.act(mc -> panel(mc.gui.screen(), title).open(names));
+                frames += readList(rig, screen -> panel(screen, title),
+                    title + " with the smooth font " + smooth + state, faults);
+                rig.act(mc -> panel(mc.gui.screen(), title).setCollapsed(true));
             }
             rig.act(mc -> mc.gui.setScreen(null));
         }
-        rig.note(owners.size() + " cards were read in either font in " + frames + " frames");
-        rig.expect(faults.isEmpty(), faults.size() + " faults. " + told(faults));
+        return frames;
     }
 
-    // Reads the open card from its first row to its last and writes down every cut word. The card
-    // of a module ends with its bind. Any other has ended once the wheel brings nothing new.
-    private static int sweep(Rig rig, String owner, boolean endsWithBind, List<String> faults) {
-        rig.ticks(1);
-        Set<String> cut = new HashSet<>();
-        Set<String> seen = new HashSet<>();
+    private static void everyPiece(Rig rig) {
+        rig.client().set(GUI, "Auto size", "off");
+        List<HudElement> pieces = rig.ask(mc -> Modules.get(HudModule.class).getManager().all());
+        Set<String> faults = new LinkedHashSet<>();
+        int frames = readPieces(rig, pieces, "", faults);
+        Map<EnumSetting<?>, Integer> chosen = lengthen(rig,
+            pieces.stream().flatMap(piece -> piece.getOptions().stream()).toList());
+        try {
+            frames += readPieces(rig, pieces, LONGEST_CHOICES, faults);
+        } finally {
+            rig.act(mc -> chosen.forEach(EnumSetting::choose));
+        }
+        rig.note("The options of " + pieces.size() + " pieces were read in either font in " + frames + " frames");
+        faults.forEach(rig::note);
+        rig.expect(faults.isEmpty(), faults.size() + " faults. " + told(List.copyOf(faults)));
+    }
+
+    private static int readPieces(Rig rig, List<HudElement> pieces, String state, Set<String> faults) {
+        List<String> names = pieces.stream().map(HudElement::getName).toList();
         int frames = 0;
-        for (int scroll = 0; scroll <= MOST_SCROLLS; scroll++) {
+        for (String smooth : FONTS) {
+            rig.client().set(GUI, SMOOTH_FONT, smooth);
+            fresh(rig, WIDTH, HEIGHT * 2);
+            open(rig, HudEditorScreen::open);
+            rig.act(mc -> {
+                PanelFrame list = field(mc.gui.screen(), HudEditorScreen.class, PIECES);
+                Set<String> open = field(list, list.getClass(), OPEN_PIECES);
+                open.addAll(names);
+                JsonObject tall = new JsonObject();
+                tall.addProperty("height", TALL);
+                list.readFrame(tall);
+            });
+            frames += readList(rig, screen -> field(screen, HudEditorScreen.class, PIECES),
+                "The overlay with the smooth font " + smooth + state, faults);
+            rig.act(mc -> mc.gui.setScreen(null));
+        }
+        return frames;
+    }
+
+    // Sets every choice among these settings to its longest word. What each stood at comes back
+    // for the caller to put back.
+    private static Map<EnumSetting<?>, Integer> lengthen(Rig rig, List<Setting<?>> settings) {
+        return rig.ask(mc -> {
+            Map<EnumSetting<?>, Integer> before = new IdentityHashMap<>();
+            for (Setting<?> setting : settings) {
+                if (setting instanceof EnumSetting<?> choice) {
+                    int longest = 0;
+                    for (int i = 0; i < choice.count(); i++) {
+                        if (choice.isChosen(i)) {
+                            before.put(choice, i);
+                        }
+                        if (choice.labelOf(i).length() > choice.labelOf(longest).length()) {
+                            longest = i;
+                        }
+                    }
+                    choice.choose(longest);
+                }
+            }
+            return before;
+        });
+    }
+
+    // Wheels a list whose rows lie open from its top to its end. Every cut word and every text
+    // that breaks a rule of the frame is written down once.
+    private static int readList(Rig rig, Function<Screen, PanelFrame> list, String owner, Set<String> faults) {
+        rig.ticks(SETTLE_TICKS);
+        int[] box = rig.ask(mc -> list.apply(mc.gui.screen()).bounds());
+        int notches = Math.max(1, (box[3] - box[1] - GuiTheme.HEADER_HEIGHT - SWEEP_LAP) / NOTCH_REACH);
+        int offset = -1;
+        int frames = 0;
+        for (int wheel = 0; wheel <= MOST_SWEEP_WHEELS; wheel++) {
+            rig.controls().parkPointer();
+            rig.ticks(1);
             Frames.Frame frame = rig.frames().glance();
             frames++;
-            List<String> texts = frame.texts();
-            texts.stream().filter(text -> text.endsWith(CUT_MARK)).forEach(cut::add);
-            if (scroll == 0) {
-                frame.problems().stream().limit(2).forEach(problem -> faults.add(owner + " " + problem));
+            frame.texts().stream().filter(text -> text.endsWith(CUT_MARK))
+                .forEach(text -> faults.add(owner + " cuts " + text));
+            frame.problems().forEach(problem -> faults.add(owner + " " + problem));
+            int now = rig.ask(mc -> list.apply(mc.gui.screen()).getScrollOffset());
+            if (now == offset) {
+                return frames;
             }
-            boolean fresh = seen.addAll(texts);
-            if (endsWithBind ? texts.contains(BIND) : !fresh) {
-                break;
-            }
-            Drawn cross = last(frame, CROSS);
-            rig.controls().pointer(cross.box().left() - 40, cross.box().bottom() + 60);
-            rig.controls().scroll(SCROLL_NOTCHES);
-            rig.ticks(1);
+            offset = now;
+            rig.controls().pointer(box[0] + BAR_INSET, box[1] + GuiTheme.HEADER_HEIGHT + BAR_INSET);
+            rig.controls().scroll(-notches);
         }
-        cut.forEach(text -> faults.add(owner + " cuts " + text));
-        return frames;
+        throw new RigFailure(owner + " did not come to its end in " + MOST_SWEEP_WHEELS + " turns of the wheel");
     }
 
     private static String told(List<String> faults) {
@@ -702,30 +840,38 @@ final class GuiPlays {
     private static void choice(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, ClickGuiScreen::new);
-        click(rig, find(look(rig, "panels"), "KillAura"), RIGHT);
-        click(rig, find(look(rig, "card"), "Rotate"), LEFT);
+        String module = "TriggerBot";
+        String row = "Priority";
+        EnumSetting<?> priority = (EnumSetting<?>) rig.client().module(module).getSetting(row);
+        List<String> options = rig.ask(mc -> IntStream.range(0, priority.count()).mapToObj(priority::labelOf).toList());
+        click(rig, find(look(rig, "panels"), module), RIGHT);
+        click(rig, find(look(rig, "settings"), row), LEFT);
         Frames.Frame listed = look(rig, "choices");
-        for (String option : List.of("None", "On hit", "Always", "Camera")) {
-            rig.expect(listed.texts().contains(option), "The open choice does not list " + option);
+        // A choice too long for the panel runs on to a second line.
+        for (String option : options) {
+            rig.expect(!linesOf(listed, option).isEmpty(), "The open choice does not list " + option);
         }
-        click(rig, last(listed, "Camera"), LEFT);
-        rig.expect(rig.client().valueOf("KillAura", "Rotate").equals("Camera"), "A click on Camera left "
-            + rig.client().valueOf("KillAura", "Rotate"));
+        // Neither the first of the choices nor the last. It only shows whilst the list is open.
+        String between = options.get(1);
+        // The value of the row may read the same. The list is drawn after it.
+        click(rig, everyLinesOf(listed, options.getLast(), SPACE).getLast().getFirst(), LEFT);
+        rig.expect(rig.client().valueOf(module, row).equals(options.getLast()), "A click on " + options.getLast()
+            + " left " + rig.client().valueOf(module, row));
         Frames.Frame taken = look(rig, "choice taken");
-        rig.expect(!taken.texts().contains("On hit"), "The list stayed open after a choice was taken");
-        click(rig, find(taken, "Rotate"), RIGHT);
-        rig.expect(rig.client().valueOf("KillAura", "Rotate").equals("None"), "A right click stepped to "
-            + rig.client().valueOf("KillAura", "Rotate"));
-        rig.expect(!look(rig, "choice stepped").texts().contains("On hit"), "A right click opened the list");
+        rig.expect(linesOf(taken, between).isEmpty(), "The list stayed open after a choice was taken");
+        click(rig, find(taken, row), RIGHT);
+        rig.expect(rig.client().valueOf(module, row).equals(options.getFirst()), "A right click stepped to "
+            + rig.client().valueOf(module, row));
+        rig.expect(linesOf(look(rig, "choice stepped"), between).isEmpty(), "A right click opened the list");
     }
 
     private static void colour(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, ClickGuiScreen::new);
         click(rig, find(look(rig, "panels"), GUI), RIGHT);
-        Frames.Frame card = look(rig, "card");
-        rig.expect(!card.texts().contains("Hex"), "A colour showed its code before it was opened");
-        click(rig, find(card, "Accent"), LEFT);
+        Frames.Frame settings = look(rig, "settings");
+        rig.expect(!settings.texts().contains("Hex"), "A colour showed its code before it was opened");
+        click(rig, find(settings, "Accent"), LEFT);
         Frames.Frame opened = look(rig, "colour open");
         rig.expect(opened.texts().contains("Hex"), "A click on a colour did not open it");
         click(rig, find(opened, accent(rig)), LEFT);
@@ -743,34 +889,6 @@ final class GuiPlays {
 
     private static String accent(Rig rig) {
         return rig.ask(mc -> Modules.get(ClickGuiModule.class).getAccent().hex());
-    }
-
-    // Asked for at the far corners. The card has to come back inside the window from both.
-    private static void cardFits(Rig rig) {
-        Module tall = rig.client().module("KillAura");
-        for (int[] window : WINDOWS) {
-            String size = window[0] + " by " + window[1];
-            fresh(rig, window[0], window[1]);
-            open(rig, ClickGuiScreen::new);
-            for (int corner : List.of(0, 100_000)) {
-                rig.act(mc -> {
-                    SettingsCard card = card(mc.gui.screen());
-                    card.close();
-                    card.toggle(SettingBlock.of(tall), corner, corner, corner);
-                });
-                Frames.Frame frame = look(rig, "card at " + size);
-                Drawn title = last(frame, tall.getName());
-                Drawn cross = last(frame, CROSS);
-                rig.expect(title.box().left() >= 0 && cross.box().right() <= frame.screenWidth(),
-                    "The card left the sides of the window at " + size);
-                rig.expect(title.box().top() >= find(frame, "Friends").box().bottom(),
-                    "The card lies over the tabs at " + size);
-                List<String> low = frame.drawn().stream().filter(Drawn::isText)
-                    .filter(text -> !text.shown().isEmpty() && text.shown().bottom() > frame.screenHeight())
-                    .map(Drawn::text).toList();
-                rig.expect(low.isEmpty(), "These words hang below the window at " + size + " " + low);
-            }
-        }
     }
 
     private static void windowStyle(Rig rig) {
@@ -807,7 +925,7 @@ final class GuiPlays {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, ClickGuiScreen::new);
         click(rig, find(look(rig, "panels"), "XRay"), RIGHT);
-        click(rig, find(look(rig, "card"), "Blocks"), LEFT);
+        click(rig, find(look(rig, "settings"), "Blocks"), LEFT);
         rig.expect(rig.ask(mc -> mc.gui.screen() instanceof ListPickerScreen), "A click on a list opened no picker");
         sound(rig, look(rig, "picker"), "the picker");
         String entry = "Acacia Button";
@@ -835,23 +953,29 @@ final class GuiPlays {
         return rig.ask(mc -> ((PickList<?>) xray.getSetting("Blocks")).size());
     }
 
-    private static void searchCard(Rig rig) {
+    private static void searchSettings(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, ClickGuiScreen::new);
         click(rig, find(look(rig, "panels"), "click here to search"), LEFT);
         String match = "LevitationControl";
+        String row = "Hover";
         rig.controls().type(match);
         Frames.Frame found = look(rig, "matches");
-        click(rig, last(found, match), RIGHT);
-        Frames.Frame opened = look(rig, "card of the match");
-        // The bar has a cross of its own and names the match itself. The card adds one of each.
-        rig.expect(count(opened, CROSS) == count(found, CROSS) + 1 && count(opened, match) == count(found, match) + 1,
-            "A right click on a match showed no settings");
-        sound(rig, opened, "the card of a match");
-        rig.controls().press(InputConstants.KEY_ESCAPE);
-        Frames.Frame shut = look(rig, "card shut over the search");
-        rig.expect(count(shut, CROSS) == count(found, CROSS), "Escape left the settings of the match open");
-        rig.expect(count(shut, match) == count(found, match), "Escape took the search away with the settings");
+        rig.expect(!found.texts().contains(row), "The settings of a match show before it was opened");
+        Drawn name = last(found, match);
+        click(rig, name, RIGHT);
+        Frames.Frame opened = look(rig, "settings of the match");
+        rig.expect(opened.texts().contains(row) && last(opened, row).box().top() >= name.box().bottom(),
+            "A right click on a match showed no settings under it");
+        sound(rig, opened, "the settings of a match");
+        String before = rig.client().valueOf(match, row);
+        click(rig, last(opened, row), LEFT);
+        rig.expect(!rig.client().valueOf(match, row).equals(before), "A click on a setting of the match left it "
+            + before);
+        click(rig, last(look(rig, "setting of the match flipped"), row), LEFT);
+        click(rig, last(look(rig, "setting of the match back"), match), RIGHT);
+        rig.expect(!look(rig, "settings of the match shut").texts().contains(row),
+            "A second right click left the settings of the match open");
     }
 
     private static void slider(Rig rig) {
@@ -860,7 +984,7 @@ final class GuiPlays {
         click(rig, find(look(rig, "panels"), "KillAura"), RIGHT);
         NumberSetting range = (NumberSetting) rig.client().module("KillAura").getSetting("Range");
         double before = rig.ask(mc -> range.getValue());
-        Drawn name = find(look(rig, "card"), "Range");
+        Drawn name = find(look(rig, "settings"), "Range");
         // The track runs under the name. Its left end is the least the slider gives.
         rig.controls().pointer(name.shown().left() + 1, name.shown().bottom() + TRACK_BELOW);
         rig.ticks(1);
@@ -868,14 +992,20 @@ final class GuiPlays {
         rig.ticks(SETTLE_TICKS);
         double least = rig.ask(mc -> range.getValue());
         rig.expect(least < before, "A press at the left end of the slider left Range at " + least);
-        String shown = rig.ask(mc -> range.getValueString());
-        click(rig, find(look(rig, "slider pressed"), shown), LEFT);
+        // A narrow row writes the number without its unit.
+        List<String> ways = rig.ask(mc -> List.of(range.getValueString(), range.write(range.getValue())));
+        Drawn value = look(rig, "slider pressed").drawn().stream()
+            .filter(each -> each.isText() && !each.shown().isEmpty() && ways.contains(each.text())
+                && each.box().left() > name.box().right() && each.box().top() < name.box().bottom()
+                && each.box().bottom() > name.box().top())
+            .findFirst().orElseThrow(() -> new RigFailure("No " + ways + " stands beside Range"));
+        click(rig, value, LEFT);
         rig.controls().type(String.valueOf(TYPED));
         rig.controls().press(InputConstants.KEY_RETURN);
         rig.ticks(SETTLE_TICKS);
         double typed = rig.ask(mc -> range.getValue());
         rig.expect(Math.abs(typed - TYPED) < ROUNDING, "The typed number left Range at " + typed);
-        sound(rig, look(rig, "number typed"), "the card after a typed number");
+        sound(rig, look(rig, "number typed"), "the settings after a typed number");
     }
 
     private static void scrollBar(Rig rig) {
@@ -907,7 +1037,7 @@ final class GuiPlays {
         open(rig, ClickGuiScreen::new);
         click(rig, find(look(rig, "panels"), "KillAura"), RIGHT);
         String top = "Range";
-        Drawn name = find(look(rig, "card"), "Walls range");
+        Drawn name = find(look(rig, "settings"), "Walls range");
         rig.controls().pointer(name.shown().left() + 1, name.shown().bottom() + TRACK_BELOW);
         rig.ticks(1);
         rig.controls().holdMouse(LEFT);
@@ -972,24 +1102,66 @@ final class GuiPlays {
         rig.expect(!look(rig, "panel shut").texts().contains("TabGUI"), "A shut panel still shows its rows");
     }
 
-    // An option of the overlay carries the name of its piece for commands. Under that name in the
-    // card of the piece it would only take room.
+    // An option of the overlay carries the name of its piece for commands. Under its piece in the
+    // list that name would only take room.
     private static void pieceRows(Rig rig) {
         fresh(rig, WIDTH, HEIGHT);
         open(rig, HudEditorScreen::open);
         String piece = "Minimap";
-        HudElement minimap = rig.ask(mc -> Modules.get(HudModule.class).getManager().all().stream()
-            .filter(each -> each.getName().equals(piece)).findFirst().orElseThrow());
-        rig.act(mc -> card(mc.gui.screen()).toggle(SettingBlock.of(minimap), 0, 0, 0));
-        Frames.Frame frame = look(rig, "card of a piece");
+        Function<Screen, PanelFrame> list = screen -> field(screen, HudEditorScreen.class, PIECES);
+        click(rig, bring(rig, list, piece).getFirst(), RIGHT);
+        look(rig, "options of a piece");
+        Set<String> seen = new HashSet<>();
+        wheelDown(rig, list, seen);
         for (String row : List.of("X", "Width scale", "Background")) {
-            rig.expect(frame.texts().contains(row), "The card of " + piece + " has no row called " + row);
+            rig.expect(seen.contains(row), "The options of " + piece + " have no row called " + row);
         }
-        List<String> named = frame.texts().stream().filter(text -> text.startsWith(piece + " ")).toList();
+        List<String> named = seen.stream().filter(text -> text.startsWith(piece + " ")).toList();
         rig.expect(named.isEmpty(), "These rows repeat the name of their piece " + named);
         rig.client().set("HUD", piece + " x", "30");
         rig.expect(rig.client().valueOf("HUD", piece + " x").startsWith("30"), "The full name no longer sets the"
             + " option. It is at " + rig.client().valueOf("HUD", piece + " x"));
+    }
+
+    // The list is short to leave the overlay in sight. The options of a piece come on top of the
+    // height it gives its rows and a pull at its bottom edge still ends under the pointer.
+    private static void listGrows(Rig rig) {
+        fresh(rig, WIDTH, HEIGHT);
+        open(rig, HudEditorScreen::open);
+        Function<Screen, PanelFrame> list = screen -> field(screen, HudEditorScreen.class, PIECES);
+        List<String> names = rig.ask(mc -> Modules.get(HudModule.class).getManager().all().stream()
+            .map(HudElement::getName).toList());
+        // A piece on show is labelled with its name as well. The list is drawn after it.
+        Frames.Frame shut = look(rig, "pieces");
+        int[] before = rig.ask(mc -> list.apply(mc.gui.screen()).bounds());
+        int second = last(shut, names.get(1)).box().top();
+        click(rig, last(shut, names.getFirst()), RIGHT);
+        Frames.Frame opened = look(rig, "options of the first piece");
+        int[] grown = rig.ask(mc -> list.apply(mc.gui.screen()).bounds());
+        int options = last(opened, names.get(1)).box().top() - second;
+        rig.expect(options > 0, "A right click on " + names.getFirst() + " opened no options");
+        rig.expect(grown[3] + PULL < opened.screenHeight(), "The options of " + names.getFirst()
+            + " leave no room under the list. This case needs a piece with fewer of them");
+        rig.expect(grown[3] - before[3] == options, "The options took " + options + " and the list grew by "
+            + (grown[3] - before[3]));
+
+        double middle = (grown[0] + grown[2]) / 2.0;
+        rig.controls().pointer(middle, grown[3]);
+        rig.ticks(1);
+        rig.controls().holdMouse(LEFT);
+        rig.ticks(1);
+        rig.controls().pointer(middle, grown[3] + PULL);
+        rig.ticks(2);
+        rig.controls().releaseMouse(LEFT);
+        rig.ticks(SETTLE_TICKS);
+        int[] pulled = rig.ask(mc -> list.apply(mc.gui.screen()).bounds());
+        rig.expect(pulled[3] - 1 == grown[3] + PULL, "A pull of " + PULL + " at the bottom edge took it from "
+            + grown[3] + " to " + pulled[3]);
+
+        click(rig, last(look(rig, "list pulled taller"), names.getFirst()), RIGHT);
+        int[] back = rig.ask(mc -> list.apply(mc.gui.screen()).bounds());
+        rig.expect(back[3] == pulled[3] - options, "The list kept " + (back[3] - pulled[3] + options)
+            + " of the room once the options were shut");
     }
 
     // The Module list stands clear of the list of pieces and shows a sample of itself in the editor.
@@ -1108,11 +1280,6 @@ final class GuiPlays {
 
     private static List<Panel> panels(Screen screen) {
         return field(screen, ClickGuiScreen.class, PANELS);
-    }
-
-    // The click GUI and the editor of the overlay each keep one.
-    private static SettingsCard card(Screen screen) {
-        return field(screen, screen.getClass(), CARD);
     }
 
     @SuppressWarnings("unchecked")

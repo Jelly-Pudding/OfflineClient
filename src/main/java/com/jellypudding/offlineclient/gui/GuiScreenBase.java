@@ -54,6 +54,7 @@ public abstract class GuiScreenBase extends ScaledScreen {
     protected final void renderScaled(GuiGraphicsExtractor context, double mouseX, double mouseY,
                                       float partialTicks) {
         syncTextInput();
+        settings.forgetHeights();
         renderGui(context, (int) mouseX, (int) mouseY, partialTicks);
     }
 

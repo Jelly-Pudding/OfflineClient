@@ -218,6 +218,7 @@ public final class WaypointsScreen extends ListWindow {
 
     @Override
     protected void renderView(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        host.forgetHeights();
         if (editor != null && !pressed && !editor.sync()) {
             leaveEditor();
         }
@@ -302,7 +303,7 @@ public final class WaypointsScreen extends ListWindow {
     }
 
     private int editHeight() {
-        return SettingWidget.blockHeight(editor.block, host) + 2 * EDIT_PAD;
+        return SettingWidget.blockHeight(editor.block, editWidth(), host) + 2 * EDIT_PAD;
     }
 
     private int editTop() {

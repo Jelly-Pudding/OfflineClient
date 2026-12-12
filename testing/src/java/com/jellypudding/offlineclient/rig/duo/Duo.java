@@ -1,6 +1,7 @@
 package com.jellypudding.offlineclient.rig.duo;
 
 import com.jellypudding.offlineclient.rig.RigConfig;
+import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.World;
 
@@ -27,6 +28,8 @@ public final class Duo {
     private static final String FAR_SPOT = "300.5 -60 0.5";
     private static final int SEEN_TICKS = 5;
     private static final String BY_COMMAND = "teleports.COMMAND";
+    private static final String ONLINE = "online";
+    private static final String LOST = " lost connection";
     private static final List<String> STEADY_WORLD = List.of("time set noon", "weather clear",
         "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false");
 
@@ -87,6 +90,30 @@ public final class Duo {
 
     public void leadHome() {
         rig.world().teleport(HOME_X, HOME_Y, HOME_Z, HOME_YAW, 0);
+    }
+
+    // The game of the second player says nothing of a server it lost. Every case after that would
+    // play beside nobody.
+    public void partnerBack() {
+        if (!partnerOnline()) {
+            partner.ask("leave");
+            partner.ask("join", PaperServer.address());
+        }
+    }
+
+    // The same case with one more look as it ends. A second player that is off the server by
+    // then fails it.
+    public Case beside(Case each) {
+        return new Case(each.name(), playing -> {
+            int mark = server.logMark();
+            each.body().run(playing);
+            playing.expect(partnerOnline(), "The second player lost the server. The server said "
+                + server.since(mark).stream().filter(line -> line.startsWith(Partner.NAME + LOST)).toList());
+        }, each.knownFault());
+    }
+
+    private boolean partnerOnline() {
+        return Boolean.parseBoolean(server.player(Partner.NAME).get(ONLINE));
     }
 
     // Puts the second player back on its spot in survival with a full life and empty hands and

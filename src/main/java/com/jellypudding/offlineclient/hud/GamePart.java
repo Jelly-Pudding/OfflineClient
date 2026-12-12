@@ -14,7 +14,9 @@ public enum GamePart {
     ARMOUR("Armour bar", "Your armour points.", true, -91, 49, 81, 9),
     AIR("Air", "The bubbles you have left underwater.", false, 10, 49, 81, 9),
     ITEM_NAME("Item name", "The name that shows above the hotbar when you pick another item.",
-        false, -60, 61, 120, 13);
+        false, -60, 61, 120, 13),
+    ACTION_BAR("Action bar", "The line the game or a server writes above the item name such as the disc that"
+        + " starts to play.", false, -60, 74, 120, 13);
 
     private static final String SWITCH = " Switch it on to move or resize or hide it. Off leaves it as the game"
         + " draws it.";
@@ -51,7 +53,8 @@ public enum GamePart {
         return description + SWITCH;
     }
 
-    // One that only comes and goes takes no room whilst the game draws it itself.
+    // One that only comes and goes is left off the editor whilst the game draws it itself. A new
+    // piece still keeps off its place.
     public boolean steady() {
         return steady;
     }

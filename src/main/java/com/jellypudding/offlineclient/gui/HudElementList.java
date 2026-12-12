@@ -1,5 +1,6 @@
 package com.jellypudding.offlineclient.gui;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.hud.GamePartElement;
@@ -8,7 +9,9 @@ import com.jellypudding.offlineclient.render.ClientFonts;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class HudElementList extends PanelFrame {
 
@@ -20,23 +23,24 @@ public final class HudElementList extends PanelFrame {
 
     private static final String GAME_HEADING = "The game's HUD";
     private static final int HEADING_HEIGHT = GuiTheme.SETTING_HEIGHT;
+    private static final String OPEN_ROWS = "open";
 
     private final List<HudElement> elements;
     private final HudElement firstGamePart;
     private final HudFoot foot;
     private final String stateKey;
+    private final Set<String> expanded = new HashSet<>();
     private final SettingWidget.Host host;
-    private final SettingsCard card;
+    private final SettingWidget.Drag drag = new SettingWidget.Drag();
 
     private HudElement hovered;
 
     HudElementList(String title, int x, String stateKey, List<HudElement> elements, SettingWidget.Host host,
-                   SettingsCard card, HudFoot foot) {
+                   HudFoot foot) {
         super(title, x, TOP, WIDTH, START_HEIGHT);
         this.elements = elements;
         this.stateKey = stateKey;
         this.host = host;
-        this.card = card;
         this.foot = foot;
         firstGamePart = elements.stream().filter(GamePartElement.class::isInstance).findFirst().orElse(null);
         SavedLayout.read(title, this::restore);
@@ -47,18 +51,40 @@ public final class HudElementList extends PanelFrame {
         if (!gui.has(stateKey) || !gui.get(stateKey).isJsonObject()) {
             return false;
         }
-        readFrame(gui.getAsJsonObject(stateKey));
+        JsonObject state = gui.getAsJsonObject(stateKey);
+        readFrame(state);
+        if (state.has(OPEN_ROWS) && state.get(OPEN_ROWS).isJsonArray()) {
+            state.getAsJsonArray(OPEN_ROWS).forEach(name -> expanded.add(name.getAsString()));
+        }
         return true;
     }
 
     public void save() {
         JsonObject state = new JsonObject();
         writeFrame(state);
+        JsonArray open = new JsonArray();
+        expanded.forEach(open::add);
+        state.add(OPEN_ROWS, open);
         OfflineClient.INSTANCE.getConfigManager().getGuiState().add(stateKey, state);
     }
 
     public HudElement getHovered() {
         return hovered;
+    }
+
+    private boolean isOpen(HudElement element) {
+        return expanded.contains(element.getName());
+    }
+
+    private int blockWidth() {
+        return ModuleRow.blockWidth(getWidth());
+    }
+
+    private int rowHeight(HudElement element) {
+        if (!isOpen(element)) {
+            return GuiTheme.ROW_HEIGHT;
+        }
+        return GuiTheme.ROW_HEIGHT + SettingWidget.blockHeight(SettingBlock.of(element), blockWidth(), host);
     }
 
     private int headingAbove(HudElement element) {
@@ -69,7 +95,16 @@ public final class HudElementList extends PanelFrame {
     protected int contentHeight() {
         int height = 0;
         for (HudElement element : elements) {
-            height += headingAbove(element) + GuiTheme.ROW_HEIGHT;
+            height += headingAbove(element) + rowHeight(element);
+        }
+        return height;
+    }
+
+    @Override
+    protected int openHeight() {
+        int height = 0;
+        for (HudElement element : elements) {
+            height += rowHeight(element) - GuiTheme.ROW_HEIGHT;
         }
         return height;
     }
@@ -89,6 +124,8 @@ public final class HudElementList extends PanelFrame {
         Font font = ClientFonts.gui();
         hovered = null;
         boolean inView = SettingWidget.isOver(mouseX, mouseY, getX(), viewTop, getWidth(), view);
+        drag.follow(SettingWidget.blockContentX(getX()), SettingWidget.blockContentWidth(blockWidth()), mouseX,
+            mouseY);
         int y = viewTop - getScrollOffset();
         for (HudElement element : elements) {
             if (element == firstGamePart) {
@@ -96,10 +133,11 @@ public final class HudElementList extends PanelFrame {
                     GuiTheme.textY(y, HEADING_HEIGHT), GuiTheme.textDim(), false);
             }
             y += headingAbove(element);
-            if (y + GuiTheme.ROW_HEIGHT > viewTop && y < viewTop + view) {
+            int h = rowHeight(element);
+            if (y + h > viewTop && y < viewTop + view) {
                 renderRow(context, font, element, y, mouseX, mouseY, inView);
             }
-            y += GuiTheme.ROW_HEIGHT;
+            y += h;
         }
     }
 
@@ -110,8 +148,8 @@ public final class HudElementList extends PanelFrame {
         boolean over = inView
             && SettingWidget.isOver(mouseX, mouseY, getX(), y, getWidth(), GuiTheme.ROW_HEIGHT);
         boolean on = element.isActive();
-        boolean open = card.shows(element);
-        context.fill(getX(), y, right, y + h, GuiTheme.rowFill(on, over || open ? 1 : 0));
+        boolean open = isOpen(element);
+        context.fill(getX(), y, right, y + h, GuiTheme.rowFill(on, over ? 1 : 0));
         context.fill(getX(), y + h, right, y + GuiTheme.ROW_HEIGHT, GuiTheme.RULE);
         context.guiRenderState.up();
         SettingBlock block = SettingBlock.of(element);
@@ -126,8 +164,13 @@ public final class HudElementList extends PanelFrame {
             on ? GuiTheme.text() : GuiTheme.textFaint(), changed > 0);
         GuiTheme.switchPill(context, pillX, y + (h - GuiTheme.SWITCH_HEIGHT) / 2, GuiTheme.SWITCH_WIDTH,
             GuiTheme.SWITCH_HEIGHT, on);
-        ModuleRow.renderArrow(context, right, y, h,
+        ModuleRow.renderArrow(context, right, y, h, open,
             open ? GuiTheme.accentText() : over ? GuiTheme.text() : GuiTheme.textFaint());
+
+        if (open) {
+            SettingWidget.renderBlock(context, block, getX(), y + GuiTheme.ROW_HEIGHT, blockWidth(),
+                mouseX, mouseY, inView, host);
+        }
     }
 
     @Override
@@ -135,15 +178,32 @@ public final class HudElementList extends PanelFrame {
         int y = viewTop - getScrollOffset();
         for (HudElement element : elements) {
             y += headingAbove(element);
+            int h = rowHeight(element);
             if (SettingWidget.isOver(mx, my, getX(), y, getWidth(), GuiTheme.ROW_HEIGHT)) {
-                SettingBlock block = SettingBlock.of(element);
-                int top = y;
-                ModuleRow.clickRow(button, mx >= getX() + getWidth() - ModuleRow.ARROW_ZONE, block::flip,
-                    () -> card.toggle(block, getX(), getX() + getWidth(), top));
+                ModuleRow.clickRow(button, mx >= getX() + getWidth() - ModuleRow.ARROW_ZONE,
+                    SettingBlock.of(element)::flip, () -> {
+                        if (!expanded.remove(element.getName())) {
+                            expanded.add(element.getName());
+                        }
+                    });
                 return true;
             }
-            y += GuiTheme.ROW_HEIGHT;
+            if (my >= y + GuiTheme.ROW_HEIGHT && my < y + h) {
+                return SettingWidget.clickBlock(SettingBlock.of(element), mx, my, getX(),
+                    y + GuiTheme.ROW_HEIGHT, blockWidth(), button, host, drag);
+            }
+            y += h;
         }
         return false;
+    }
+
+    @Override
+    protected void releaseContent() {
+        drag.release();
+    }
+
+    @Override
+    protected void cancelContent() {
+        drag.cancel();
     }
 }

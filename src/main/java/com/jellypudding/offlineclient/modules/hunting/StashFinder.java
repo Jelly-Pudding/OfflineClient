@@ -69,8 +69,11 @@ public final class StashFinder extends Module implements FindSource {
         "Counts chest and hopper minecarts and chest boats as containers. A heap of them in one block is a stash"
             + " with no block of its own.", true);
     private final RegistryListSetting<Block> ignoredSupports = new RegistryListSetting<>(
-        "Ignored supports", "A container standing on one of these is not counted. Click to pick them.",
-        BuiltInRegistries.BLOCK, List.of(Blocks.TUFF_BRICKS, Blocks.BARREL));
+        "Ignored supports", "A container standing on one of these is not counted. The list starts with the floors"
+            + " of a trial chamber. Click to pick them.",
+        BuiltInRegistries.BLOCK, List.of(Blocks.TUFF_BRICKS, Blocks.CHISELED_TUFF_BRICKS,
+            Blocks.COPPER_BLOCK.waxed().unaffected(), Blocks.COPPER_BLOCK.waxed().oxidized(),
+            Blocks.CUT_COPPER.waxed().oxidized(), Blocks.BARREL));
     private final NumberSetting minimumDistance = new NumberSetting("Minimum distance",
         "Chunks closer than this to the world origin are never recorded.",
         0, 0, 10000, 100, " blocks");

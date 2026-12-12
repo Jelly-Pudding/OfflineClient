@@ -14,6 +14,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public final class SettingHost implements SettingWidget.Host {
@@ -36,6 +38,11 @@ public final class SettingHost implements SettingWidget.Host {
     private boolean eatNextChar;
 
     private Setting<?> opened;
+
+    private record Sized(Object owner, int rowW) {
+    }
+
+    private final Map<Sized, Integer> heights = new HashMap<>();
 
     public SettingHost(Screen owner, Consumer<String> tooltips) {
         this.owner = owner;
@@ -60,6 +67,17 @@ public final class SettingHost implements SettingWidget.Host {
     @Override
     public void toggleOpen(Setting<?> setting) {
         opened = opened == setting ? null : setting;
+    }
+
+    @Override
+    public int heightOf(SettingBlock block, int rowW) {
+        return heights.computeIfAbsent(new Sized(block.owner(), rowW),
+            sized -> SettingWidget.measure(block, rowW, this));
+    }
+
+    @Override
+    public void forgetHeights() {
+        heights.clear();
     }
 
     @Override

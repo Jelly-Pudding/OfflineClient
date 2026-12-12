@@ -17,6 +17,9 @@ import java.util.function.Predicate;
 // that play the game the way a player does.
 public final class Rig {
 
+    // What the result of a case that ran a second time says. The report lists every such case.
+    public static final String RAN_AGAIN = "The machine cut the line to the server and the case ran again";
+
     private static final String LOG_FILE = "logs/latest.log";
     private static final int MOST_FAULTS_TOLD = 3;
     private static final int MOST_LINES_TOLD = 6;
@@ -24,6 +27,9 @@ public final class Rig {
     private static final String PROVES_NOTHING = "It passes with every module off and proves nothing about one";
     // How the game starts the line of its log that says why it lost a server.
     private static final String LOST_SERVER = "Client disconnected with reason: ";
+    // What that line holds when neither the game nor the server ended the line between them.
+    private static final String RESET = "java.net.SocketException: Connection reset";
+    private static final int LOST_TICKS = 100;
     // Chunks a world of the game's own land shows round the player. The server sends three fewer.
     private static final int LAND_SIGHT = 12;
     private static final int OPENING_SIGHT = 5;
@@ -244,10 +250,50 @@ public final class Rig {
         results.end(new Outcome(suite, name, Verdict.SKIPPED, why, 0, List.of()));
     }
 
+    // One go at a case before its result is written.
+    private record Played(String failure, String known, List<LogFile.Entry> logged, long millis) {
+    }
+
     // Runs one case and writes its result. Nothing a case does can stop the cases after it.
     public Outcome run(String suite, Case each) {
+        return written(suite, each, played(suite, each, null));
+    }
+
+    // The same with the stage made ready first. The machine can cut the line between the game and
+    // the test server and a VPN that starts or stops does. A go that ends that way counts for
+    // nothing. The stage is made ready again and the case runs once more.
+    public Outcome run(String suite, Case each, Runnable ready) {
+        Played first = uncut(suite, each, ready);
+        if (first != null) {
+            return written(suite, each, first);
+        }
+        ready.run();
+        return written(suite, each, played(suite, each, RAN_AGAIN));
+    }
+
+    // Null when the machine cut the go off.
+    private Played uncut(String suite, Case each, Runnable ready) {
+        log.skipToEnd();
+        try {
+            ready.run();
+        } catch (RuntimeException | Error broken) {
+            if (cutOff(withWhyLost(log.readNew()))) {
+                return null;
+            }
+            throw broken;
+        }
+        List<LogFile.Entry> early = log.readNew();
+        Played played = played(suite, each, null);
+        boolean cut = played.failure() != null && (cutOff(early) || cutOff(played.logged()));
+        return cut ? null : played;
+    }
+
+    private Played played(String suite, Case each, String note) {
         notes.clear();
         shots.clear();
+        if (note != null) {
+            notes.add(note);
+        }
         caseId = suite + "/" + each.name();
         results.begin(suite, each.name());
         log.skipToEnd();
@@ -274,24 +320,51 @@ public final class Rig {
         } catch (Throwable thrown) {
             failure = failure == null ? "The keys could not be let go. " + describe(thrown) : failure;
         }
+        long millis = (System.nanoTime() - started) / 1_000_000;
         List<LogFile.Entry> logged = log.readNew();
         if (failure != null) {
+            logged = withWhyLost(logged);
             noteWhatWasSaid(said);
             noteLostServer(logged);
         }
-        List<String> faults = faultsIn(logged);
+        return new Played(failure, known, logged, millis);
+    }
+
+    private Outcome written(String suite, Case each, Played played) {
+        String failure = played.failure();
+        List<String> faults = faultsIn(played.logged());
         if (failure == null && !faults.isEmpty()) {
             failure = String.join(JOIN, faults);
         } else if (failure != null && !faults.isEmpty()) {
             failure = failure + JOIN + String.join(JOIN, faults);
         }
-        long millis = (System.nanoTime() - started) / 1_000_000;
-        Outcome outcome = control ? withoutModules(suite, each.name(), failure, millis)
-            : new Outcome(suite, each.name(), verdict(known, failure), message(known, failure), millis,
-                List.copyOf(shots));
+        Outcome outcome = control ? withoutModules(suite, each.name(), failure, played.millis())
+            : new Outcome(suite, each.name(), verdict(played.known(), failure), message(played.known(), failure),
+                played.millis(), List.copyOf(shots));
         results.end(outcome);
         caseId = "";
         return outcome;
+    }
+
+    private static boolean cutOff(List<LogFile.Entry> logged) {
+        return logged.stream().anyMatch(entry -> entry.text().startsWith(LOST_SERVER) && entry.text().contains(RESET));
+    }
+
+    // The game writes why it lost a server once it has left the world. A go that fails the moment
+    // the world is gone ends before that line is there.
+    private List<LogFile.Entry> withWhyLost(List<LogFile.Entry> logged) {
+        List<LogFile.Entry> all = new ArrayList<>(logged);
+        for (int waited = 0; waited < LOST_TICKS && lostUnsaid(all); waited++) {
+            context.waitTick();
+            all.addAll(log.readNew());
+        }
+        return all;
+    }
+
+    private boolean lostUnsaid(List<LogFile.Entry> logged) {
+        return world != null && local == null
+            && logged.stream().noneMatch(entry -> entry.text().startsWith(LOST_SERVER))
+            && context.computeOnClient(mc -> mc.player == null);
     }
 
     // The verdict of a control run is the other way round. The case had no module to prove and
@@ -301,7 +374,9 @@ public final class Rig {
         if (failure == null) {
             return new Outcome(suite, name, Verdict.FAILED, join(PROVES_NOTHING, told), millis, List.copyOf(shots));
         }
-        return new Outcome(suite, name, Verdict.PASSED, "With every module off " + failure, millis, List.of());
+        String seen = "With every module off " + failure;
+        return new Outcome(suite, name, Verdict.PASSED, notes.contains(RAN_AGAIN) ? join(seen, RAN_AGAIN) : seen,
+            millis, List.of());
     }
 
     // A module that gives up says why in chat. The last lines go with a case that failed.

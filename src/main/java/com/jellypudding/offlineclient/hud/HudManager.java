@@ -102,6 +102,18 @@ public final class HudManager {
         return others;
     }
 
+    // Where the game draws the parts of its own that come and go. A piece seated there would lie
+    // under one whenever it shows.
+    List<Box> passing(int screenWidth, int screenHeight) {
+        List<Box> homes = new ArrayList<>();
+        for (GamePartElement part : gameParts.values()) {
+            if (!part.isActive() && !part.part().steady()) {
+                homes.add(part.home(screenWidth, screenHeight));
+            }
+        }
+        return homes;
+    }
+
     // An element hidden with the overlay is never asked whether it has anything to show. Asking
     // keeps some of them working such as Statistics asking the server for numbers.
     private static boolean drawn(HudElement element, boolean hidden) {

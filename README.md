@@ -21,34 +21,53 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 7. On the left hand side click `Loader mods` then `Add` and pick the OfflineClient jar you downloaded.
 
 ## Usage
-- **RIGHT SHIFT** opens the ClickGUI. A click switches a module on or off and a right click or the arrow at the end of its row opens its settings beside it. The GUI sizes itself to your window. Switch off Auto size in the settings of ClickGUI to set its Size by hand. Its Style setting switches between draggable panels and a single window with a sidebar and Hidden categories leaves out the ones you never use.
-- Chat commands use the `.` prefix. `.help` lists them. Typing just a module name toggles it and adding a setting name and value edits that setting. For example you can just do `.step height 2`.
-- Press **TAB** whilst typing a command to autocomplete it.
-- `.bind <module> <key>` puts a module on a key or a mouse button such as `mouse4` and `ctrl+` `alt+` or `shift+` can go before the key. Add `hold` to keep the module on only whilst the key is down.
-- With Dormant on the Panic key puts the whole client to sleep until you press it again. Whilst it sleeps a line that starts with the command prefix is thrown away unsent.
-- A setting you have changed shows a small mark beside it in the ClickGUI. Click the mark or middle click the setting to put it back. A module with changes ends with a Reset settings row and Ctrl Z takes the last reset back. `.reset <module>` puts back every setting of a module from chat and `.reset undo` takes the last reset back. `.reset` on its own lists the modules you have changed.
-- `.macro add <name> <lines>` saves a list of chat lines or commands and `.macro key <name> <key>` puts it on a key. A line can be `wait 2s` or `repeat 5 2s <line>` and `.macro stop` ends a running macro. `.macro join <name> here` runs it each time you join this server.
-- `.autologin set <password>` answers the server's login prompt for you from then on.
-- `.seed set <seed>` lets OreSight show the ores of a server whose seed you know and `.locate <structure>` finds the nearest one from it. `.seed bedrock` writes out the Nether bedrock around you to find the seed from.
-- `.hud` toggles the overlay and `.hud edit` opens the editor. Drag a piece to move it and pull an edge or a corner to resize it. Right click a piece to put its size back and then its place. The arrow keys nudge a piece and a drag across empty space picks several to move together. Switch on a part of the game's own HUD in the list such as the hotbar or the hearts to move or resize or hide it. `.hud add <kind>` adds another custom text or item counter or map or picture and `.words` lists the live words a custom text can show.
-- `.xray <block>` adds a block to XRay and `.xray this` adds the one you point at.
-- `.finds` lists everything the Hunting modules have found on this server. Each row can walk you there or save a waypoint or be forgotten.
-- `.waypoint add <name>` marks where you stand and `.waypoint` on its own opens a list of the waypoints of every dimension. Each one can have its own colour and icon and range. The Waypoints tab of the ClickGUI does the same.
-- `.goto <x> <z>` walks you there. Places joined by `then` are walked in turn and `wait <seconds>` and `loop` go after them. `.path` draws the way for you to walk yourself.
-- With WorldMap on its Map key (**M**) opens a map of everything you have explored on the server. Drag to move it and scroll to zoom. A click walks you there and a right click saves a waypoint.
-- `.name <name>` sets the name you join offline servers with and `.name random` picks one. The Names tab of the ClickGUI keeps a list to switch between. A server that checks accounts only lets in your own account name.
-- The Proxies tab of the ClickGUI keeps a list of proxies and `.proxy add <host:port>` adds one. `.proxy login <name> <password>` saves its login and `.proxy test` checks that it reaches the server.
-- `.reconnect` joins the server again and `.disconnect <way> <reason>` leaves it with a reason of your own.
-- `.dossier <name>` shows what Dossier has recorded about a player and `.dossier open` lists everyone it has met on this server.
-- `.chests <item>` lists the containers ChestMemory remembers holding that item.
-- `.autopilot <x> <z>` flies you there and `.autopilot area <x> <z> <x> <z>` sweeps an area. `.autopilot resume` carries on with the saved sweep and `.autopilot stop` ends the flight.
-- `.build place <file>` puts a schematic from `.minecraft/offlineclient/schematics` down where you stand for AutoBuild to print.
-- MapPrinter prints map art from the files in `.minecraft/offlineclient/mapart` on its own. Switch it on where the map goes and follow the prompts to mark its chests.
-- `.mute <name>` hides the chat of a player and `.mute list` shows who is muted.
-- `.chatbot key <key>` saves the key a chat model service asks for. A model running on your own computer needs none.
-- The Smooth font switches of ClickGUI and HUD draw the client in a smooth font. A `font.ttf` in `.minecraft/offlineclient` takes its place. The smooth font that comes with the client is [Inter](https://github.com/rsms/inter) under the SIL Open Font Licence.
+- **RIGHT SHIFT** opens the ClickGUI. Click a module to switch it on or off. Right click it or click its arrow to open its settings. Here it is with the settings of AutoGap open.
+
+![The ClickGUI with the settings of AutoGap open](screenshots/click-gui.png)
+
+- The Style setting of ClickGUI switches between draggable panels and a single window with a sidebar. This is the window.
+
+![The ClickGUI as a single window with a sidebar](screenshots/click-gui-window.png)
+
+- Chat commands use the `.` prefix. `.help` lists them. Press **TAB** whilst typing a command to autocomplete it.
+- Typing just a module name toggles it and adding a setting name and value edits that setting. For example you can just do `.step height 2`.
+- `.bind <module> <key>` puts a module on a key.
+- `.hud edit` opens the editor of the overlay. Drag a piece to move it and pull an edge to resize it. This is the overlay in a fight with ESP and Nametags and Tracers on.
+
+![The overlay in a fight with ESP and Nametags and Tracers on](screenshots/fight.png)
+
+- A setting that holds a list of blocks or items opens a picker with a search. This is the one for the blocks of XRay.
+
+![The picker for the blocks XRay shows](screenshots/block-picker.png)
+
+- The smooth font is [Inter](https://github.com/rsms/inter) under the SIL Open Font Licence. A `font.ttf` in `.minecraft/offlineclient` takes its place.
 - Everything is saved to `.minecraft/offlineclient/config.json` automatically.
 - The title screen has a Recovery button that puts settings back to default.
+
+<details>
+<summary><b>Handy commands</b></summary>
+
+| Command | What it does |
+| --- | --- |
+| `.bind <module> <key>` | Puts a module on a key or a mouse button such as `mouse4`. Add `hold` to keep it on only whilst the key is down. |
+| `.reset <module>` | Puts every setting of a module back. `.reset undo` takes that back. |
+| `.macro add <name> <lines>` | Saves a list of chat lines or commands. `.macro key <name> <key>` puts it on a key. |
+| `.waypoint add <name>` | Marks where you stand. `.waypoint` on its own opens the list. |
+| `.goto <x> <z>` | Walks you there. `.path` draws the way for you to walk yourself. |
+| `.autopilot <x> <z>` | Flies you there. `.autopilot stop` ends the flight. |
+| `.finds` | Lists everything the Hunting modules have found on this server. |
+| `.dossier <name>` | Shows what Dossier has recorded about a player. |
+| `.chests <item>` | Lists the containers ChestMemory remembers holding that item. |
+| `.xray <block>` | Adds a block to XRay. `.xray this` adds the one you point at. |
+| `.seed set <seed>` | Lets OreSight show the ores of a server whose seed you know. |
+| `.locate <structure>` | Finds the nearest one from that seed. |
+| `.name <name>` | Sets the name you join offline servers with. |
+| `.proxy add <host:port>` | Adds a proxy to the list in the Proxies tab. |
+| `.autologin set <password>` | Answers the login prompt of the server for you from then on. |
+| `.build place <file>` | Puts a schematic from `.minecraft/offlineclient/schematics` down where you stand for AutoBuild to print. |
+| `.mute <name>` | Hides the chat of a player. |
+
+</details>
 
 ## Modules
 

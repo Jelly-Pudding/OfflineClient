@@ -116,7 +116,7 @@ public final class WorldMapScreen extends ScaledScreen {
             picture.draw(context, view, land, overlay.tints(), REPAINT_GAP_MS);
         }
         context.enableScissor(view.left(), view.top(), view.left() + view.width(), view.top() + view.height());
-        overlay.draw(context, font, view, false, true, false);
+        overlay.draw(context, font, view, true, false);
         LocalPlayer player = OfflineClient.MC.player;
         if (player != null) {
             Vec3 at = player.getPosition(partialTicks);

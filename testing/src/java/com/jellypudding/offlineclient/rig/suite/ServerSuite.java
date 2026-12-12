@@ -63,13 +63,15 @@ public final class ServerSuite implements Suite {
         try {
             Stage ground = new Stage(rig);
             for (Case each : wanted) {
-                if (!ground.worldStands()) {
-                    stage[0].rejoin();
-                }
-                ground.reset(false);
-                stage[0].partnerHome();
-                stage[0].server().resetTallies();
-                rig.run(NAME, each);
+                rig.run(NAME, stage[0].beside(each), () -> {
+                    if (!ground.worldStands()) {
+                        stage[0].rejoin();
+                    }
+                    stage[0].partnerBack();
+                    ground.reset(false);
+                    stage[0].partnerHome();
+                    stage[0].server().resetTallies();
+                });
             }
         } finally {
             stage[0].close();

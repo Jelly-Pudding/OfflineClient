@@ -1,5 +1,7 @@
 package com.jellypudding.offlineclient.rig.suite;
 
+import com.jellypudding.offlineclient.config.FindLog;
+import com.jellypudding.offlineclient.config.FindSource;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Rig;
@@ -9,8 +11,19 @@ import com.jellypudding.offlineclient.rig.duo.Duo;
 import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.jellypudding.offlineclient.setting.ActionSetting;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashMap;
@@ -35,6 +48,15 @@ public final class HuntingSuite implements Suite {
     private static final String ORE_SIGHT = "OreSight shows where the seed put ore";
     // The game works the ores out from the seed in the background.
     private static final int SEED_TICKS = 1200;
+    private static final String CHAMBER = "StashFinder leaves a trial chamber alone";
+    private static final String FINDER = "StashFinder";
+    // How far round the start a chamber is looked for in chunks.
+    private static final int CHAMBER_SEARCH = 100;
+    // The server grows a chamber and the land round it before the game has all of it.
+    private static final int GROW_TICKS = 2400;
+    // StashFinder looks at every chunk in sight of grown land in less than this and comes back
+    // to each ten seconds later.
+    private static final int ROUND_TICKS = 220;
     private static final String STAYS = ",PickupDelay:32767,Age:-32768";
 
     // A finder searches a few chunks a tick and its first find can take some seconds.
@@ -80,8 +102,12 @@ public final class HuntingSuite implements Suite {
             Stage stage = new Stage(rig);
             home = stage.home();
             for (Case each : wanted) {
-                stage.reset(false);
-                rig.run(NAME, each);
+                rig.run(NAME, each, () -> {
+                    if (!stage.worldStands()) {
+                        duo.rejoin();
+                    }
+                    stage.reset(false);
+                });
             }
         } finally {
             rig.client().restoreDefaults();
@@ -136,7 +162,7 @@ public final class HuntingSuite implements Suite {
     // or old.
     private void onGrownLand(Rig rig) {
         List<Case> wanted = rig.wanted(NAME, List.of(Case.of(NEW_CHUNKS, this::newChunks),
-            Case.of(ORE_SIGHT, this::oreSight)));
+            Case.of(ORE_SIGHT, this::oreSight), Case.of(CHAMBER, this::trialChamber)));
         if (wanted.isEmpty()) {
             return;
         }
@@ -418,5 +444,74 @@ public final class HuntingSuite implements Suite {
         rig.client().enable("OreSight");
         int took = rig.until("ore to be shown under the ground", SEED_TICKS, mc -> finds(sight) > 0);
         rig.note("It showed " + rig.ask(mc -> finds(sight)) + " ore after " + took + " ticks");
+    }
+
+    // A chamber holds pots and barrels and dispensers by the dozen and is nobody's stash. They
+    // stand on its own floors. With only tuff bricks and barrels ignored the same chamber counts
+    // as several stashes and that proves the case looked at one.
+    private void trialChamber(Rig rig) {
+        World world = rig.world();
+        world.gameMode("spectator");
+        BoundingBox chamber = nearestChamber(rig);
+        forget(rig, FINDER);
+        rig.client().enable(FINDER);
+        BlockPos middle = chamber.getCenter();
+        world.teleport(middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5, 0, 0);
+        rig.until("the chamber to reach the game", GROW_TICKS, mc -> holdsAll(mc.level, chamber));
+        rig.ticks(ROUND_TICKS);
+        int marked = marksIn(rig, chamber);
+        Props.pick(rig, FINDER, "Ignored supports", "minecraft:tuff_bricks", "minecraft:barrel");
+        rig.until("the chamber to count as a stash with two supports ignored", 2 * ROUND_TICKS,
+            mc -> marksIn(chamber) > 0);
+        rig.note("With two supports ignored " + marksIn(rig, chamber) + " chunks of the chamber count as stashes");
+        rig.expect(marked == 0, "StashFinder took " + marked + " chunks of a trial chamber for stashes");
+    }
+
+    private static BoundingBox nearestChamber(Rig rig) {
+        BlockPos from = rig.ask(mc -> mc.player.blockPosition());
+        BoundingBox found = rig.local().server(server -> {
+            ServerLevel level = server.overworld();
+            Holder<Structure> chamber = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(BuiltinStructures.TRIAL_CHAMBERS);
+            BlockPos at = level.findNearestMapStructure(HolderSet.direct(chamber), from, CHAMBER_SEARCH, false);
+            if (at == null) {
+                return null;
+            }
+            StructureStart start = level.getChunk(SectionPos.blockToSectionCoord(at.getX()),
+                SectionPos.blockToSectionCoord(at.getZ()), ChunkStatus.STRUCTURE_STARTS)
+                .getStartForStructure(chamber.value());
+            return start == null || !start.isValid() ? null : start.getBoundingBox();
+        });
+        rig.expect(found != null, "The land holds no trial chamber near its start");
+        return found;
+    }
+
+    private static boolean holdsAll(ClientLevel level, BoundingBox box) {
+        for (int x = SectionPos.blockToSectionCoord(box.minX()); x <= SectionPos.blockToSectionCoord(box.maxX());
+             x++) {
+            for (int z = SectionPos.blockToSectionCoord(box.minZ());
+                 z <= SectionPos.blockToSectionCoord(box.maxZ()); z++) {
+                if (level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static int marksIn(Rig rig, BoundingBox box) {
+        return rig.ask(mc -> marksIn(box));
+    }
+
+    private static int marksIn(BoundingBox box) {
+        int marks = 0;
+        for (FindLog.Find find : FindSource.named(FINDER).here()) {
+            BlockPos at = find.pos();
+            if (at.getX() >= box.minX() && at.getX() <= box.maxX() && at.getZ() >= box.minZ()
+                && at.getZ() <= box.maxZ()) {
+                marks++;
+            }
+        }
+        return marks;
     }
 }

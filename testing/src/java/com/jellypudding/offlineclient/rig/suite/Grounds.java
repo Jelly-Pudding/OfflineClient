@@ -107,13 +107,14 @@ final class Grounds {
                 Stage stage = new Stage(rig);
                 standOn.accept(stage);
                 for (Case each : wanted) {
-                    if (!stage.worldStands()) {
-                        comeBack(stage, duo);
-                        standOn.accept(stage);
-                    }
-                    stage.reset(false);
-                    rig.world().gameMode(SURVIVAL);
-                    rig.run(suite, each);
+                    rig.run(suite, each, () -> {
+                        if (!stage.worldStands()) {
+                            comeBack(stage, duo);
+                            standOn.accept(stage);
+                        }
+                        stage.reset(false);
+                        rig.world().gameMode(SURVIVAL);
+                    });
                 }
             } finally {
                 if (served) {

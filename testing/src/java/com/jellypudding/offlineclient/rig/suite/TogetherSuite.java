@@ -141,11 +141,12 @@ public final class TogetherSuite implements Suite {
             Stage stage = new Stage(rig);
             standsOn[0] = stage;
             for (Case each : wanted) {
-                if (!stage.worldStands()) {
-                    duo.rejoin();
-                }
-                stage.reset(true);
-                rig.run(NAME, each);
+                rig.run(NAME, each, () -> {
+                    if (!stage.worldStands()) {
+                        duo.rejoin();
+                    }
+                    stage.reset(true);
+                });
             }
         } finally {
             duo.close();

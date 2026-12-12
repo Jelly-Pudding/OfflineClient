@@ -117,7 +117,7 @@ public record Bind(InputConstants.Type device, int code, int modifiers) {
     private static final String RAW_PREFIX = "KEY";
 
     private static final String UNBOUND_NAME = "None";
-    private static final char JOIN = '+';
+    public static final char JOIN = '+';
 
     private static final String SAVED_KEY = "key";
     private static final String SAVED_BUTTON = "mouse";

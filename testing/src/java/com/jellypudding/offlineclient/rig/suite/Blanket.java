@@ -84,13 +84,15 @@ final class Blanket {
         try {
             Stage stage = new Stage(rig);
             for (Case each : cases) {
-                if (!stage.worldStands()) {
-                    duo.rejoin();
-                }
-                stage.reset(true);
-                duo.partnerHome();
-                duo.server().resetTallies();
-                rig.run(suite, each);
+                rig.run(suite, duo.beside(each), () -> {
+                    if (!stage.worldStands()) {
+                        duo.rejoin();
+                    }
+                    duo.partnerBack();
+                    stage.reset(true);
+                    duo.partnerHome();
+                    duo.server().resetTallies();
+                });
             }
         } finally {
             duo.close();

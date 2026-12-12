@@ -48,14 +48,15 @@ public final class MapOverlay {
         return chunkMarks.isOn() ? tints : null;
     }
 
-    public void draw(GuiGraphicsExtractor context, Font font, MapView view, boolean edges, boolean names,
-                     boolean shadow) {
+    // The whole map writes a name beside each waypoint and sets every name on a plate. The minimap
+    // keeps a waypoint that lies off it on its edge.
+    public void draw(GuiGraphicsExtractor context, Font font, MapView view, boolean whole, boolean shadow) {
         keepFresh();
         if (waypoints.isOn()) {
-            MapMarks.marks(context, font, view, marks, edges, names, shadow);
+            MapMarks.marks(context, font, view, marks, !whole, whole, shadow);
         }
         if (entities.isOn()) {
-            MapMarks.entities(context, font, view, shadow);
+            MapMarks.entities(context, font, view, shadow, whole);
         }
     }
 

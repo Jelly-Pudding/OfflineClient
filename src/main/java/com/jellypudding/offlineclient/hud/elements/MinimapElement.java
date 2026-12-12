@@ -67,7 +67,7 @@ public final class MinimapElement extends HudElement {
         }
         boolean shadow = textShadow();
         context.enableScissor(0, 0, width, height);
-        minimap.overlay().draw(context, font, view, true, false, shadow);
+        minimap.overlay().draw(context, font, view, false, shadow);
         MapMarks.self(context, view, at.x, at.z, yaw, arrowSize.getValue());
         if (minimap.marksNorth()) {
             MapMarks.north(context, font, view, shadow);

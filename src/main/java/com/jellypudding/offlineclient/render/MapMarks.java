@@ -49,6 +49,7 @@ public final class MapMarks {
     private static final int EDGE_INSET = 4;
     private static final int NORTH_INSET = 6;
     private static final int NAME_GAP = 2;
+    private static final int PLATE_PAD = 2;
     private static final double ARROW_TIP = 4.5;
     private static final double ARROW_BACK = 3.5;
     private static final double ARROW_SIDE = 3.5;
@@ -106,12 +107,15 @@ public final class MapMarks {
         return ColorUtil.hsv(Math.floorMod(log.name().hashCode(), FULL_TURN), FIND_SATURATION, 1f);
     }
 
-    public static void entities(GuiGraphicsExtractor context, Font font, MapView view, boolean shadow) {
+    // A plate under a name hides whatever lies there. Every dot goes on after every name.
+    public static void entities(GuiGraphicsExtractor context, Font font, MapView view, boolean shadow,
+                                boolean plates) {
         Radar radar = Modules.get(Radar.class);
         ClientLevel level = OfflineClient.MC.level;
         if (radar == null || level == null) {
             return;
         }
+        List<Runnable> dots = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (!radar.shows(entity)) {
                 continue;
@@ -122,36 +126,45 @@ public final class MapMarks {
                 continue;
             }
             int colour = radar.colorOf(entity);
-            String name = entity instanceof Player player && radar.writesNames()
-                ? EntityUtil.displayNameOf(player) : null;
-            dot(context, font, view, Math.round(x), Math.round(y), entity instanceof Player ? PLAYER_SIZE : ENTITY_SIZE,
-                colour, name, shadow);
+            int left = Math.round(x);
+            int top = Math.round(y);
+            int half = entity instanceof Player ? PLAYER_SIZE : ENTITY_SIZE;
+            if (entity instanceof Player player && radar.writesNames()) {
+                nameOver(context, font, view, EntityUtil.displayNameOf(player), left, top, colour, shadow, plates);
+            }
+            dots.add(() -> context.fill(left - half, top - half, left + half + 1, top + half + 1, colour));
         }
+        dots.forEach(Runnable::run);
     }
 
-    private static void dot(GuiGraphicsExtractor context, Font font, MapView view, int x, int y, int half,
-                            int colour, String name, boolean shadow) {
-        context.fill(x - half, y - half, x + half + 1, y + half + 1, colour);
-        if (name == null) {
-            return;
-        }
+    private static void nameOver(GuiGraphicsExtractor context, Font font, MapView view, String name, int x, int y,
+                                 int colour, boolean shadow, boolean plate) {
         int wide = font.width(name);
         int left = x - wide / 2;
         if (wide < view.width() - 2) {
             left = Math.clamp(left, view.left() + 1, view.left() + view.width() - wide - 1);
         }
-        context.text(font, name, left, Math.max(view.top() + 1, y - font.lineHeight - NAME_GAP), colour, shadow);
+        write(context, font, name, left, Math.max(view.top() + 1, y - font.lineHeight - NAME_GAP), colour, shadow,
+            plate);
+    }
+
+    // Land of any colour may lie under a name on the whole map. A dark plate keeps it readable.
+    private static void write(GuiGraphicsExtractor context, Font font, String name, int x, int y, int colour,
+                              boolean shadow, boolean plate) {
+        if (plate) {
+            context.fill(x - PLATE_PAD, y - 1, x + font.width(name) + PLATE_PAD, y + font.lineHeight, OUTLINE);
+        }
+        context.text(font, name, x, y, colour, shadow);
     }
 
     // A waypoint off the map sits on the edge the way it lies whilst edges is on. A find off the
-    // map is left out.
+    // map is left out. Each name stands on a plate and the squares go on after the names.
     public static void marks(GuiGraphicsExtractor context, Font font, MapView view, List<Mark> marks, boolean edges,
                              boolean names, boolean shadow) {
         Shapes squares = Shapes.within(context, view);
         if (squares == null) {
             return;
         }
-        List<Runnable> labels = new ArrayList<>();
         for (Mark mark : marks) {
             double x = view.screenX(mark.x(), mark.z());
             double y = view.screenY(mark.x(), mark.z());
@@ -169,13 +182,11 @@ public final class MapMarks {
             squares.square(left - half - 1, top - half - 1, left + half + 2, top + half + 2, OUTLINE);
             squares.square(left - half, top - half, left + half + 1, top + half + 1, mark.colour());
             if (names && mark.waypoint()) {
-                int nameX = left + half + NAME_GAP + 1;
-                int nameY = top - font.lineHeight / 2;
-                labels.add(() -> context.text(font, mark.label(), nameX, nameY, mark.colour(), shadow));
+                write(context, font, mark.label(), left + half + 2 + PLATE_PAD, top - font.lineHeight / 2,
+                    mark.colour(), shadow, true);
             }
         }
         squares.draw(context);
-        labels.forEach(Runnable::run);
     }
 
     public static Mark nearest(MapView view, List<Mark> marks, double screenX, double screenY, double reach) {

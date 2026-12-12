@@ -46,7 +46,7 @@ public final class RadarElement extends HudElement {
         double zoom = radar.range() / (Math.min(width, height) / 2.0);
         float turn = radar.turns() ? MapView.facingUp(player.getYRot()) : 0;
         MapMarks.entities(context, font, new MapView(player.getX(), player.getZ(), zoom, turn, 0, 0, width, height),
-            textShadow());
+            textShadow(), false);
         context.fill(middleX - 1, middleY - 1, middleX + 2, middleY + 2, SELF);
         context.pose().popMatrix();
     }

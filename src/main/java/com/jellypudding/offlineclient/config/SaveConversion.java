@@ -13,8 +13,10 @@ import com.jellypudding.offlineclient.modules.render.WorldMap;
 import com.jellypudding.offlineclient.setting.Setting;
 import com.jellypudding.offlineclient.util.Modules;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // ConfigManager asks here twice. Before its values are applied the save itself is rewritten where
 // this version files a value under another name. Once they are applied whatever a renamed value
@@ -43,12 +45,20 @@ final class SaveConversion {
         "KILL", "Kill");
     private static final String LOW_HEALTH = "LOW_HEALTH";
 
+    // Below this version StashFinder starts with two ignored supports and still takes a trial
+    // chamber for a stash. At this version the list starts with every floor of a chamber.
+    private static final int CHAMBER_FLOORS = 6;
+
+    private static final String STASH_FINDER = "StashFinder";
+    private static final String IGNORED_SUPPORTS = "Ignored supports";
+    private static final Set<String> FIRST_SUPPORTS = Set.of("minecraft:tuff_bricks", "minecraft:barrel");
+
     private SaveConversion() {
     }
 
     // A save that names no version counts as below every one.
     static boolean isOlder(JsonObject root) {
-        return versionOf(root) < PICKED_CONDITIONS;
+        return versionOf(root) < CHAMBER_FLOORS;
     }
 
     private static int versionOf(JsonObject root) {
@@ -64,8 +74,11 @@ final class SaveConversion {
         }
         try {
             JsonObject modules = objectIn(root, ConfigManager.MODULES);
-            autoLogReasons(objectIn(objectIn(modules, AUTO_LOG), ConfigManager.SETTINGS));
-            triggerRules(objectIn(objectIn(modules, TRIGGERS), ConfigManager.SETTINGS));
+            if (versionOf(root) < PICKED_CONDITIONS) {
+                autoLogReasons(objectIn(objectIn(modules, AUTO_LOG), ConfigManager.SETTINGS));
+                triggerRules(objectIn(objectIn(modules, TRIGGERS), ConfigManager.SETTINGS));
+            }
+            chamberFloors(objectIn(objectIn(modules, STASH_FINDER), ConfigManager.SETTINGS));
         } catch (RuntimeException e) {
             OfflineClient.LOG.error("Failed to rewrite a save of version {}", root.get(ConfigManager.VERSION), e);
         }
@@ -149,6 +162,25 @@ final class SaveConversion {
             settings.add("Rule " + rule, picked);
             rename(settings, "Range " + rule, "Player near " + rule);
             rename(settings, "Fall " + rule, "Falling far " + rule);
+        }
+    }
+
+    // A save below version six that holds just the two supports the list started with loses the
+    // entry and the list keeps the start of this version. A list the player picked stays.
+    private static void chamberFloors(JsonObject settings) {
+        if (settings == null) {
+            return;
+        }
+        JsonElement saved = settings.get(IGNORED_SUPPORTS);
+        if (saved == null || !saved.isJsonArray()) {
+            return;
+        }
+        Set<String> picked = new HashSet<>();
+        for (JsonElement each : saved.getAsJsonArray()) {
+            picked.add(each.isJsonPrimitive() ? each.getAsString() : each.toString());
+        }
+        if (picked.equals(FIRST_SUPPORTS)) {
+            settings.remove(IGNORED_SUPPORTS);
         }
     }
 

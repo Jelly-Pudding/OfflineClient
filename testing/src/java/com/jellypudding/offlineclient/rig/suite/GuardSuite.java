@@ -102,13 +102,14 @@ public final class GuardSuite implements Suite {
             Stage ground = new Stage(rig);
             replayed.forEach(suite -> suite.standOn(ground.home()));
             for (Case each : wanted) {
-                if (!ground.worldStands()) {
-                    duo.rejoin();
-                }
-                ground.reset(false);
-                rig.world().gameMode(SURVIVAL);
-                duo.server().resetTallies();
-                rig.run(NAME, each);
+                rig.run(NAME, each, () -> {
+                    if (!ground.worldStands()) {
+                        duo.rejoin();
+                    }
+                    ground.reset(false);
+                    rig.world().gameMode(SURVIVAL);
+                    duo.server().resetTallies();
+                });
             }
         } finally {
             duo.close();

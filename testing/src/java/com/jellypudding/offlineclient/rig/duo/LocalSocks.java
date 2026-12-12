@@ -114,6 +114,18 @@ public final class LocalSocks implements AutoCloseable {
         shut(to);
     }
 
+    // Ends every line it carries the way a machine that cuts them does. Each end gets a reset.
+    public void reset() {
+        for (Socket socket : open) {
+            try {
+                socket.setSoLinger(true, 0);
+            } catch (IOException closed) {
+                // Closed already.
+            }
+            shut(socket);
+        }
+    }
+
     private static void shut(Socket socket) {
         try {
             socket.close();

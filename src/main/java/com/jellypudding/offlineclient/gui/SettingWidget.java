@@ -3,6 +3,7 @@ package com.jellypudding.offlineclient.gui;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.render.ClientFonts;
 import com.jellypudding.offlineclient.setting.ActionSetting;
+import com.jellypudding.offlineclient.setting.Bind;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.ColorSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 public final class SettingWidget {
 
@@ -79,6 +81,7 @@ public final class SettingWidget {
     private static final String HOLD_HELP =
         "The module is on only whilst the key is down. Click to make the key switch it on and off.";
     private static final int CHIP_GAP = 3;
+    private static final int CHIP_PAD = 8;
     private static final String RANK_HELP =
         "Drag a row up or down to change the order. Click it to switch it on or off.";
     private static final String GRID_HELP =
@@ -87,6 +90,8 @@ public final class SettingWidget {
         "Click to type the colour as a hex code such as " + ColorSetting.HEX_MARK + "33CCFF. The code can be"
             + " copied there and pasted into another colour.";
     private static final String ELLIPSIS = "…";
+    // From one line of a name to the next where it runs on.
+    private static final int NAME_PITCH = 9;
 
     private SettingWidget() {
     }
@@ -115,6 +120,13 @@ public final class SettingWidget {
         boolean isOpen(Setting<?> setting);
 
         void toggleOpen(Setting<?> setting);
+
+        // A list asks for the height of its blocks many times a frame. The host works each one
+        // out once and keeps it until it is told to forget.
+        int heightOf(SettingBlock block, int rowW);
+
+        // Every frame says this before it lays anything out and a press on a block says it too.
+        void forgetHeights();
     }
 
     // A slider or colour bar keeps following the mouse even when it leaves the row.
@@ -126,6 +138,7 @@ public final class SettingWidget {
 
         private RankSetting<?> rank;
         private int rankIndex;
+        private int rankWidth;
         private double pressY;
         private double firstTop;
         // A press that never travels is a click.
@@ -143,9 +156,10 @@ public final class SettingWidget {
             return slider != null || color != null || rank != null || grid != null;
         }
 
-        private void grab(RankSetting<?> setting, int index, double mouseY, int top) {
+        private void grab(RankSetting<?> setting, int index, int width, double mouseY, int top) {
             rank = setting;
             rankIndex = index;
+            rankWidth = width;
             pressY = mouseY;
             firstTop = top;
             travelled = false;
@@ -191,15 +205,28 @@ public final class SettingWidget {
             lastCell = cell;
         }
 
+        // An entry changes places with its neighbour once the pointer has left it and would lie on
+        // it again afterwards. Two entries of unlike height would swap back and forth otherwise.
         private void followRank(int mouseY) {
             travelled |= Math.abs(mouseY - pressY) > DRAG_SLOP;
             if (!travelled) {
                 return;
             }
-            int target = Math.clamp((int) Math.floor((mouseY - firstTop) / ENTRY_HEIGHT), 0, rank.size() - 1);
-            if (target != rankIndex) {
-                rank.move(rankIndex, target);
-                rankIndex = target;
+            Font font = ClientFonts.gui();
+            for (int step = 0; step < rank.size(); step++) {
+                Stack entries = Entries.of(font, rank, rankWidth).stack();
+                double top = firstTop + entries.top(rankIndex);
+                int own = entries.height(rankIndex);
+                if (rankIndex + 1 < rank.size()
+                    && mouseY >= top + Math.max(own, entries.height(rankIndex + 1))) {
+                    rank.move(rankIndex, rankIndex + 1);
+                    rankIndex++;
+                } else if (rankIndex > 0 && mouseY < top - Math.max(0, entries.height(rankIndex - 1) - own)) {
+                    rank.move(rankIndex, rankIndex - 1);
+                    rankIndex--;
+                } else {
+                    return;
+                }
             }
         }
 
@@ -228,21 +255,155 @@ public final class SettingWidget {
         }
     }
 
-    private static int rowHeight(Setting<?> setting, Host host) {
+    // How the words of a row are set in a row this wide. The lines above stand over the line that
+    // holds the value. Beside is the part that shares that line. A tight row sets its value the
+    // narrow way. A number leaves its unit out and a bind stacks its two chips.
+    private record Name(List<String> above, String beside, boolean tight) {
+
+        private int lift() {
+            return above.size() * NAME_PITCH;
+        }
+
+        private Name tightly() {
+            return new Name(above, beside, true);
+        }
+    }
+
+    private static Name nameOf(Font font, Setting<?> setting, boolean holdable, int w, Host host) {
+        String label = setting.label();
+        int whole = w - 2 * PAD;
+        return switch (setting) {
+            case BoolSetting ignored -> hugged(font, label, whole - BOX - 4, whole);
+            case NumberSetting n -> beside(font, label, roomBeside(numberWidth(font, n, false), w),
+                roomBeside(numberWidth(font, n, n.hasUnitWord()), w), whole);
+            case KeybindSetting k -> bindName(font, label, k, holdable, w, host);
+            case EnumSetting<?> e -> over(font, label, choiceRoom(font, e, w), whole);
+            case ColorSetting ignored -> over(font, label, rainbowChipX(font, 0, w) - 4 - PAD, whole);
+            case PickList<?> list -> beside(font, label, roomBeside(font.width(countText(list, false)), w),
+                roomBeside(font.width(countText(list, true)), w), whole);
+            case TextSetting ignored -> over(font, label, whole / 2, whole);
+            case GridSetting g -> beside(font, label, roomBeside(font.width(sizeText(g)), w), whole);
+            case ActionSetting a -> hugged(font, actionText(a), whole - tickRoom(a) - font.width(PRESS_MARK) - 4,
+                whole - tickRoom(a));
+            default -> beside(font, label, whole, whole);
+        };
+    }
+
+    private static Name beside(Font font, String label, int room, int whole) {
+        return beside(font, label, room, room, whole);
+    }
+
+    // A name too long for the room beside its value runs on over lines of its own and its last
+    // line shares the line of the value where it fits. The tight room is what the value leaves
+    // once it is set the narrow way. A value gives way like that before a name takes one more
+    // line.
+    private static Name beside(Font font, String label, int room, int tightRoom, int whole) {
+        int width = font.width(label);
+        if (width <= room || width <= tightRoom) {
+            return new Name(List.of(), label, width > room);
+        }
+        List<String> lines = RenderUtil.wrapBreaking(font, label, whole);
+        int last = font.width(lines.getLast());
+        if (last <= room || last <= tightRoom) {
+            return new Name(lines.subList(0, lines.size() - 1), lines.getLast(), last > room);
+        }
+        return new Name(lines, "", false);
+    }
+
+    // A mark such as a checkbox looks lost on a line of its own. The name breaks where the room
+    // beside the mark ends unless that takes more lines than it saves.
+    private static Name hugged(Font font, String label, int room, int whole) {
+        Name name = beside(font, label, room, whole);
+        if (!name.beside().isEmpty() || name.above().isEmpty()) {
+            return name;
+        }
+        List<String> lines = RenderUtil.wrap(font, label, room);
+        boolean fits = lines.stream().allMatch(line -> font.width(line) <= room);
+        return fits && lines.size() - 1 <= name.above().size()
+            ? new Name(lines.subList(0, lines.size() - 1), lines.getLast(), false) : name;
+    }
+
+    // A name that does not fit beside a wide value stands over it and the value keeps its line.
+    private static Name over(Font font, String label, int room, int whole) {
+        return font.width(label) <= room ? new Name(List.of(), label, false)
+            : new Name(RenderUtil.wrapBreaking(font, label, whole), "", false);
+    }
+
+    // The key and the way it is used stand side by side whilst the row has the room for both. In
+    // a narrow row the way goes up beside the name and the key keeps a line of its own.
+    private static Name bindName(Font font, String label, KeybindSetting bind, boolean holdable, int w,
+                                 Host host) {
+        int whole = w - 2 * PAD;
+        int key = chipWidth(font, keyLines(font, bind, host, w));
+        if (!holdable) {
+            return over(font, label, whole - key - 4, whole);
+        }
+        // The wider of the two ways. A click on the chip then moves nothing else.
+        int way = Math.max(chipWidth(font, SWITCH_LABEL), chipWidth(font, HOLD_LABEL));
+        if (key + CHIP_GAP + way <= whole) {
+            return over(font, label, whole - key - CHIP_GAP - way - 4, whole);
+        }
+        return over(font, label, whole - way - 4, whole).tightly();
+    }
+
+    // What is left of the row once the widest of the choices and the mark stand at its end. The
+    // name then keeps its place whichever of them is chosen.
+    private static int choiceRoom(Font font, EnumSetting<?> choice, int w) {
+        int widest = 0;
+        for (int i = 0; i < choice.count(); i++) {
+            widest = Math.max(widest, font.width(choice.labelOf(i)));
+        }
+        return w - 2 * PAD - RenderUtil.CHEVRON_WIDTH - 4 - VALUE_GAP - widest;
+    }
+
+    private static String countText(PickList<?> list, boolean bare) {
+        return bare ? String.valueOf(list.size()) : list.size() + " chosen";
+    }
+
+    private static String sizeText(GridSetting grid) {
+        return grid.size() + GuiTheme.CROSS + grid.size();
+    }
+
+    // Whilst an action waits for its second click or shows what it did those words stand in
+    // place of its name.
+    private static String actionText(ActionSetting action) {
+        String result = action.result();
+        if (result != null) {
+            return result;
+        }
+        return action.isArmed() ? "Click again to " + action.confirmWords() : action.label();
+    }
+
+    // A tick stands before the words that say what an action did.
+    private static int tickRoom(ActionSetting action) {
+        return action.result() == null ? 0 : TICK_ROOM;
+    }
+
+    // The row from the line that holds its value down.
+    private static int lineHeight(Font font, Setting<?> setting, Name name, int w, Host host) {
         return switch (setting) {
             case ColorSetting color when host.isOpen(color) ->
                 GuiTheme.SETTING_HEIGHT + COLOR_BARS * BAR_PITCH + HEX_HEIGHT + OPEN_MARGIN;
-            case EnumSetting<?> choice when host.isOpen(choice) ->
-                GuiTheme.SETTING_HEIGHT + choice.count() * OPTION_HEIGHT + OPEN_MARGIN;
-            case RankSetting<?> rank -> GuiTheme.SETTING_HEIGHT + rank.size() * ENTRY_HEIGHT;
+            case EnumSetting<?> choice -> optionsTop(font, choice, name.beside(), 0, w)
+                + (host.isOpen(choice) ? options(font, choice, w).height() + OPEN_MARGIN : 0);
+            case RankSetting<?> rank -> GuiTheme.SETTING_HEIGHT + Entries.of(font, rank, w).stack().height();
             case GridSetting grid -> GuiTheme.SETTING_HEIGHT + grid.size() * cellPitch(grid.size()) + GRID_MARGIN;
+            case KeybindSetting bind -> (name.tight() ? 2 : 1) * GuiTheme.SETTING_HEIGHT
+                + (keyLines(font, bind, host, w).size() - 1) * NAME_PITCH;
             default -> GuiTheme.SETTING_HEIGHT;
         };
     }
 
-    private static boolean litInParts(Setting<?> setting) {
-        return setting instanceof RankSetting || setting instanceof GridSetting
-            || setting instanceof ColorSetting || setting instanceof EnumSetting;
+    // What a pointer over the row lights. A row with parts of its own under its first line lights
+    // those one by one.
+    private static int headHeight(Font font, Setting<?> setting, Name name, int w, int line) {
+        return switch (setting) {
+            case EnumSetting<?> choice -> optionsTop(font, choice, name.beside(), 0, w);
+            case RankSetting<?> ignored -> GuiTheme.SETTING_HEIGHT;
+            case GridSetting ignored -> GuiTheme.SETTING_HEIGHT;
+            case ColorSetting ignored -> GuiTheme.SETTING_HEIGHT;
+            default -> line;
+        };
     }
 
     private static int cellPitch(int size) {
@@ -268,34 +429,97 @@ public final class SettingWidget {
         }
     }
 
-    private static int entryTop(int y, int index) {
-        return y + GuiTheme.SETTING_HEIGHT + index * ENTRY_HEIGHT;
+    // Rows of text one under the other. A row that runs on is taller than the rest and each row
+    // is known by where it ends.
+    private record Stack(List<List<String>> lines, int[] ends) {
+
+        private static Stack of(Font font, IntFunction<String> label, int count, int room, int oneLine) {
+            List<List<String>> lines = new ArrayList<>();
+            int[] ends = new int[count];
+            int end = 0;
+            for (int i = 0; i < count; i++) {
+                List<String> row = RenderUtil.wrapBreaking(font, label.apply(i), room);
+                lines.add(row);
+                end += oneLine + Math.max(0, row.size() - 1) * NAME_PITCH;
+                ends[i] = end;
+            }
+            return new Stack(lines, ends);
+        }
+
+        private int top(int index) {
+            return index == 0 ? 0 : ends[index - 1];
+        }
+
+        private int height(int index) {
+            return ends[index] - top(index);
+        }
+
+        private int height() {
+            return ends.length == 0 ? 0 : ends[ends.length - 1];
+        }
+
+        // Minus one over the first row and under the last. The offset counts from the top of the
+        // first.
+        private int at(double offset) {
+            for (int i = 0; offset >= 0 && i < ends.length; i++) {
+                if (offset < ends[i]) {
+                    return i;
+                }
+            }
+            return -1;
+        }
     }
 
-    // Minus one over the name row.
-    private static int entryAt(RankSetting<?> rank, double my, int y) {
-        int index = (int) Math.floor((my - entryTop(y, 0)) / ENTRY_HEIGHT);
-        return index >= 0 && index < rank.size() ? index : -1;
+    // The entries of a rank in a row this wide. The icons only show where every label has room
+    // beside one.
+    private record Entries(boolean icons, Stack stack) {
+
+        private static Entries of(Font font, RankSetting<?> rank, int w) {
+            int plain = w - 2 * PAD - GRIP_WIDTH - 4 - BOX - 4;
+            int iconed = plain - ICON - 3;
+            boolean icons = false;
+            boolean roomy = true;
+            for (int i = 0; i < rank.size(); i++) {
+                icons |= rank.icon(i) != null;
+                roomy &= font.width(rank.label(i)) <= iconed;
+            }
+            icons &= roomy;
+            return new Entries(icons,
+                Stack.of(font, rank::label, rank.size(), icons ? iconed : plain, ENTRY_HEIGHT));
+        }
     }
 
-    private static int optionTop(int y, int index) {
-        return y + GuiTheme.SETTING_HEIGHT + index * OPTION_HEIGHT;
+    private static int entriesTop(int y) {
+        return y + GuiTheme.SETTING_HEIGHT;
     }
 
-    // Minus one over the name row.
-    private static int optionAt(EnumSetting<?> choice, double my, int y) {
-        int index = (int) Math.floor((my - optionTop(y, 0)) / OPTION_HEIGHT);
-        return index >= 0 && index < choice.count() ? index : -1;
+    // The value of a choice in the lines it takes beside its name or under it.
+    private static List<String> valueLines(Font font, EnumSetting<?> choice, String beside, int w) {
+        return RenderUtil.wrapBreaking(font, choice.getValueString(),
+            roomAfter(font, beside, w) - RenderUtil.CHEVRON_WIDTH - 4);
     }
 
-    private static String tooltipOf(Setting<?> setting, Host host, boolean overWay, double my, int y) {
+    private static int optionsTop(Font font, EnumSetting<?> choice, String beside, int y, int w) {
+        return y + GuiTheme.SETTING_HEIGHT
+            + Math.max(0, valueLines(font, choice, beside, w).size() - 1) * NAME_PITCH;
+    }
+
+    private static Stack options(Font font, EnumSetting<?> choice, int w) {
+        return Stack.of(font, choice::labelOf, choice.count(),
+            w - 2 * PAD - OPTION_INSET - OPTION_DOT - OPTION_GAP, OPTION_HEIGHT);
+    }
+
+    private static String tooltipOf(Font font, Setting<?> setting, Name name, Host host, boolean overWay,
+                                    double my, int y, int w) {
         return switch (setting) {
             case KeybindSetting bind when overWay -> bind.isHold() ? HOLD_HELP : SWITCH_HELP;
             case KeybindSetting bind -> BindCapture.HELP + KeyUse.alsoUsedBy(bind.getValue(), bind);
-            case RankSetting<?> rank when entryAt(rank, my, y) >= 0 -> RANK_HELP;
+            case RankSetting<?> rank when Entries.of(font, rank, w).stack().at(my - entriesTop(y)) >= 0 -> RANK_HELP;
             case GridSetting ignored when my >= y + GuiTheme.SETTING_HEIGHT -> GRID_HELP;
-            case EnumSetting<?> choice when host.isOpen(choice) && optionAt(choice, my, y) >= 0 ->
-                choice.descriptionOf(optionAt(choice, my, y));
+            case EnumSetting<?> choice when host.isOpen(choice) -> {
+                int option = options(font, choice, w).at(my - optionsTop(font, choice, name.beside(), y, w));
+                yield option >= 0 ? choice.descriptionOf(option) : setting.getDescription();
+            }
             case ColorSetting color when host.isOpen(color) && overHex(my, y) -> HEX_HELP;
             default -> setting.getDescription();
         };
@@ -310,101 +534,105 @@ public final class SettingWidget {
         return Math.clamp((mx - (x + PAD)) / span, 0, 1);
     }
 
-    private static boolean overNumberValue(Font font, double mx, double my, NumberSetting n,
+    private static boolean overNumberValue(Font font, double mx, double my, NumberSetting n, boolean bare,
                                            int x, int y, int w) {
         int right = x + w - PAD;
-        int left = right - font.width(numberText(font, n, w)) - 3;
+        int left = right - font.width(numberText(n, bare)) - 3;
         return mx >= left && mx <= right + 1 && my >= y && my < y + VALUE_BAND;
     }
 
     private static int roomBeside(Font font, String value, int w) {
-        return w - 2 * PAD - font.width(value) - VALUE_GAP;
+        return roomBeside(font.width(value), w);
     }
 
-    // The words after a number give way before the name beside it is cut short.
-    private static String shortIfTight(Font font, String name, String whole, String bare, int w) {
-        boolean fits = font.width(name) <= roomBeside(font, whole, w);
-        return fits || !whole.startsWith(bare + " ") ? whole : bare;
+    private static int roomBeside(int valueWidth, int w) {
+        return w - 2 * PAD - valueWidth - VALUE_GAP;
     }
 
-    private static String numberText(Font font, NumberSetting n, int w) {
-        return shortIfTight(font, n.label(), n.getValueString(), n.write(n.getValue()), w);
+    // What a value has of its line. A name that stands over the line leaves it whole.
+    private static int roomAfter(Font font, String name, int w) {
+        return name.isEmpty() ? w - 2 * PAD : roomBeside(font, name, w);
+    }
+
+    // The room a number takes at the end of its row. That is the longest text its slider can
+    // bring up. The name beside it then keeps its place whilst the slider moves.
+    private static int numberWidth(Font font, NumberSetting n, boolean bare) {
+        return Math.max(font.width(n.longestText(!bare)), font.width(numberText(n, bare)));
+    }
+
+    private static String numberText(NumberSetting n, boolean bare) {
+        return bare ? n.write(n.getValue()) : n.getValueString();
     }
 
     private static int textTop(Setting<?> setting, int y) {
         return GuiTheme.textY(y, setting instanceof NumberSetting ? VALUE_BAND : GuiTheme.SETTING_HEIGHT);
     }
 
-    private static void render(GuiGraphicsExtractor context, Font font, Setting<?> setting, boolean holdable,
-                              int x, int y, int width, int mouseX, int mouseY,
-                              boolean hoverAllowed, Host host) {
+    private static void render(GuiGraphicsExtractor context, Font font, Setting<?> setting, Name name,
+                               boolean holdable, int x, int top, int width, int mouseX, int mouseY,
+                               boolean hoverAllowed, Host host) {
         int w = width;
-        int h = rowHeight(setting, host);
+        int line = lineHeight(font, setting, name, w, host);
+        int h = name.lift() + line;
+        // The line that holds the value. Everything a row draws below its name hangs from here.
+        int y = top + name.lift();
         int ty = GuiTheme.textY(y, GuiTheme.SETTING_HEIGHT);
         int nameY = textTop(setting, y);
-        boolean hovered = hoverAllowed && isOver(mouseX, mouseY, x, y, w, h);
-        boolean overWay = hovered && holdable && overWayChip(font, (KeybindSetting) setting, host, mouseX, x, w);
+        boolean hovered = hoverAllowed && isOver(mouseX, mouseY, x, top, w, h);
+        boolean overWay = hovered && holdable
+            && overWayChip(font, (KeybindSetting) setting, name.tight(), host, mouseX, mouseY, x, y, w);
         if (hovered) {
-            host.setTooltip(tooltipOf(setting, host, overWay, mouseY, y));
-            int washed = litInParts(setting) ? GuiTheme.SETTING_HEIGHT : h;
-            if (mouseY < y + washed) {
-                context.fill(x, y, x + w, y + washed, GuiTheme.HOVER_WASH);
+            host.setTooltip(tooltipOf(font, setting, name, host, overWay, mouseY, y, w));
+            int washed = name.lift() + headHeight(font, setting, name, w, line);
+            if (mouseY < top + washed) {
+                context.fill(x, top, x + w, top + washed, GuiTheme.HOVER_WASH);
                 context.guiRenderState.up();
             }
         }
         int nameColor = hovered ? GuiTheme.text() : GuiTheme.textDim();
+        int nameX = x + PAD;
+        if (setting instanceof ActionSetting action) {
+            nameColor = actionColor(action, nameColor);
+            nameX += tickRoom(action);
+        }
+        for (int i = 0; i < name.above().size(); i++) {
+            context.text(font, trimEnd(font, name.above().get(i), x + w - PAD - nameX), nameX,
+                textTop(setting, top) + i * NAME_PITCH, nameColor, false);
+        }
+        String beside = name.beside();
+        context.text(font, beside, nameX, nameY, nameColor, false);
 
         switch (setting) {
-            case BoolSetting b -> {
-                context.text(font, trimEnd(font, b.label(), w - 2 * PAD - BOX - 4),
-                    x + PAD, ty, nameColor, false);
-                checkbox(context, x + w - PAD - BOX, y + (h - BOX) / 2, b.isOn());
-            }
-            case NumberSetting n -> {
-                int room = roomBeside(font, numberText(font, n, w), w);
-                context.text(font, trimEnd(font, n.label(), room), x + PAD, nameY, nameColor, false);
-                renderNumber(context, font, n, x, y, w, mouseX, mouseY, hoverAllowed, host);
-            }
+            case BoolSetting b -> checkbox(context, x + w - PAD - BOX, y + (line - BOX) / 2, b.isOn());
+            case NumberSetting n ->
+                renderNumber(context, font, n, beside, name.tight(), x, y, w, mouseX, mouseY, hoverAllowed, host);
             case KeybindSetting k -> {
-                String label = keyLabel(k, host);
-                int room = w - 2 * PAD - chipWidth(font, label) - 4;
+                List<String> key = keyLines(font, k, host, w);
                 if (holdable) {
-                    String way = wayLabel(k);
-                    chip(context, font, wayChipRight(font, label, x, w), y, way, false, overWay);
-                    room -= chipWidth(font, way) + CHIP_GAP;
+                    chip(context, font, wayChipRight(font, key, name.tight(), x, w), y, List.of(wayLabel(k)), false,
+                        overWay);
                 }
-                context.text(font, trimEnd(font, k.label(), room), x + PAD, ty, nameColor, false);
-                chip(context, font, x + w - PAD, y, label, host.isBinding(k), true);
+                chip(context, font, x + w - PAD, name.tight() ? y + GuiTheme.SETTING_HEIGHT : y, key,
+                    host.isBinding(k), true);
             }
-            case EnumSetting<?> e -> renderChoice(context, font, e, x, y, w, ty, nameColor, mouseX, mouseY,
-                hoverAllowed, host);
-            case ColorSetting c -> {
-                context.text(font, trimEnd(font, c.label(), rainbowChipX(font, x, w) - 4 - x - PAD), x + PAD, ty,
-                    nameColor, false);
-                renderColor(context, font, c, x, y, w, hovered && overHex(mouseY, y), host);
-            }
+            case EnumSetting<?> e ->
+                renderChoice(context, font, e, beside, x, y, w, ty, mouseX, mouseY, hoverAllowed, host);
+            case ColorSetting c -> renderColor(context, font, c, x, y, w, hovered && overHex(mouseY, y), host);
             case PickList<?> r -> {
-                String count = String.valueOf(r.size());
-                String value = shortIfTight(font, setting.label(), count + " chosen", count, w);
-                context.text(font, trimEnd(font, setting.label(), roomBeside(font, value, w)), x + PAD, ty, nameColor,
-                    false);
-                context.text(font, value, x + w - PAD - font.width(value), ty,
-                    GuiTheme.accentText(), false);
+                String value = countText(r, name.tight());
+                context.text(font, value, x + w - PAD - font.width(value), ty, GuiTheme.accentText(), false);
             }
-            case TextSetting t -> renderText(context, font, t, x, y, w, nameColor, ty, host);
-            case RankSetting<?> r -> {
-                context.text(font, trimEnd(font, setting.label(), w - 2 * PAD), x + PAD, ty, nameColor, false);
-                renderRank(context, font, r, x, y, w, mouseX, mouseY, hoverAllowed);
-            }
+            case TextSetting t -> renderText(context, font, t, beside, x, w, ty, host);
+            case RankSetting<?> r -> renderRank(context, font, r, x, y, w, mouseX, mouseY, hoverAllowed);
             case GridSetting g -> {
-                String size = g.size() + GuiTheme.CROSS + g.size();
-                context.text(font, trimEnd(font, g.label(), roomBeside(font, size, w)),
-                    x + PAD, ty, nameColor, false);
+                String size = sizeText(g);
                 context.text(font, size, x + w - PAD - font.width(size), ty, GuiTheme.accentText(), false);
                 renderGrid(context, g, x, y, w, mouseX, mouseY, hoverAllowed);
             }
-            case ActionSetting a -> renderAction(context, font, a, x, w, ty, nameColor, hovered);
-            default -> context.text(font, setting.label(), x + PAD, ty, nameColor, false);
+            case ActionSetting a ->
+                renderAction(context, font, a, x, w, name.above().isEmpty() ? ty : textTop(setting, top), ty, hovered);
+            default -> {
+            }
         }
     }
 
@@ -432,42 +660,42 @@ public final class SettingWidget {
             grid.isOn(middle, middle) ? GuiTheme.contrastText(GuiTheme.accent()) : GuiTheme.textFaint());
     }
 
-    private static void renderAction(GuiGraphicsExtractor context, Font font, ActionSetting action,
-                                     int x, int w, int ty, int nameColor, boolean hovered) {
-        boolean armed = action.isArmed();
-        int room = w - 2 * PAD - font.width(PRESS_MARK) - 4;
-        String result = action.result();
-        if (result != null) {
-            float strength = action.resultStrength();
-            RenderUtil.tick(context, x + PAD, ty + 1, ColorUtil.fade(GuiTheme.GREEN, strength));
-            context.text(font, trimEnd(font, result, room - TICK_ROOM), x + PAD + TICK_ROOM, ty,
-                ColorUtil.lerp(nameColor, GuiTheme.GREEN, strength), false);
-        } else {
-            String label = armed ? "Click again to " + action.confirmWords() : action.label();
-            context.text(font, trimEnd(font, label, room), x + PAD, ty,
-                armed ? GuiTheme.RED_TEXT : nameColor, false);
+    private static int actionColor(ActionSetting action, int nameColor) {
+        if (action.result() != null) {
+            return ColorUtil.lerp(nameColor, GuiTheme.GREEN, action.resultStrength());
         }
-        int markColor = armed ? GuiTheme.RED_TEXT : hovered ? GuiTheme.accentText() : GuiTheme.textFaint();
+        return action.isArmed() ? GuiTheme.RED_TEXT : nameColor;
+    }
+
+    // The tick stands on the first line of the words and the mark on the last.
+    private static void renderAction(GuiGraphicsExtractor context, Font font, ActionSetting action, int x, int w,
+                                     int firstY, int ty, boolean hovered) {
+        if (action.result() != null) {
+            RenderUtil.tick(context, x + PAD, firstY + 1, ColorUtil.fade(GuiTheme.GREEN, action.resultStrength()));
+        }
+        int markColor = action.isArmed() ? GuiTheme.RED_TEXT : hovered ? GuiTheme.accentText() : GuiTheme.textFaint();
         context.text(font, PRESS_MARK, x + w - PAD - font.width(PRESS_MARK), ty, markColor, false);
     }
 
     private static void renderRank(GuiGraphicsExtractor context, Font font, RankSetting<?> rank,
                                    int x, int y, int w, int mouseX, int mouseY, boolean hoverAllowed) {
+        Entries entries = Entries.of(font, rank, w);
         int boxX = x + w - PAD - BOX;
         for (int i = 0; i < rank.size(); i++) {
-            int top = entryTop(y, i);
+            int top = entriesTop(y) + entries.stack().top(i);
+            int h = entries.stack().height(i);
             boolean on = rank.get(i).on();
-            boolean over = hoverAllowed && isOver(mouseX, mouseY, x, top, w, ENTRY_HEIGHT);
+            boolean over = hoverAllowed && isOver(mouseX, mouseY, x, top, w, h);
             if (over) {
-                context.fill(x, top, x + w, top + ENTRY_HEIGHT, GuiTheme.HOVER_WASH);
+                context.fill(x, top, x + w, top + h, GuiTheme.HOVER_WASH);
                 context.guiRenderState.up();
             }
-            grip(context, x + PAD, top + (ENTRY_HEIGHT - GRIP_HEIGHT) / 2,
+            grip(context, x + PAD, top + (h - GRIP_HEIGHT) / 2,
                 over ? GuiTheme.text() : GuiTheme.textFaint());
             int textX = x + PAD + GRIP_WIDTH + 4;
-            ItemStack icon = rank.icon(i);
+            ItemStack icon = entries.icons() ? rank.icon(i) : null;
             if (icon != null) {
-                int iconY = top + (ENTRY_HEIGHT - ICON) / 2;
+                int iconY = top + (h - ICON) / 2;
                 context.item(icon, textX, iconY);
                 if (!on) {
                     context.guiRenderState.up();
@@ -476,10 +704,14 @@ public final class SettingWidget {
                 }
                 textX += ICON + 3;
             }
-            String label = trimEnd(font, rank.label(i), boxX - 4 - textX);
-            context.text(font, label, textX, GuiTheme.textY(top, ENTRY_HEIGHT),
-                on ? (over ? GuiTheme.text() : GuiTheme.textDim()) : GuiTheme.textFaint(), false);
-            checkbox(context, boxX, top + (ENTRY_HEIGHT - BOX) / 2, on);
+            List<String> lines = entries.stack().lines().get(i);
+            int textY = GuiTheme.textY(top, h - (lines.size() - 1) * NAME_PITCH);
+            int colour = on ? (over ? GuiTheme.text() : GuiTheme.textDim()) : GuiTheme.textFaint();
+            for (int line = 0; line < lines.size(); line++) {
+                context.text(font, trimEnd(font, lines.get(line), boxX - 4 - textX), textX,
+                    textY + line * NAME_PITCH, colour, false);
+            }
+            checkbox(context, boxX, top + (h - BOX) / 2, on);
         }
     }
 
@@ -491,18 +723,18 @@ public final class SettingWidget {
         }
     }
 
-    private static void renderNumber(GuiGraphicsExtractor context, Font font, NumberSetting n,
-                                     int x, int y, int w, int mouseX, int mouseY,
+    private static void renderNumber(GuiGraphicsExtractor context, Font font, NumberSetting n, String name,
+                                     boolean bare, int x, int y, int w, int mouseX, int mouseY,
                                      boolean hoverAllowed, Host host) {
         boolean editing = host.isEditing(n);
-        boolean overValue = hoverAllowed && overNumberValue(font, mouseX, mouseY, n, x, y, w);
+        boolean overValue = hoverAllowed && overNumberValue(font, mouseX, mouseY, n, bare, x, y, w);
         int highlight = editing || overValue ? GuiTheme.accentText() : GuiTheme.text();
         int valueY = GuiTheme.textY(y, VALUE_BAND);
         int right = x + w - PAD;
         int valueX;
         int underlineX;
         if (editing) {
-            int room = Math.max(12, roomBeside(font, n.label(), w));
+            int room = Math.max(12, roomAfter(font, name, w));
             // A number being typed grows to the left. The caret stays put.
             int shown = Math.min(room, font.width(host.getEditField().get()));
             valueX = right - shown;
@@ -510,7 +742,7 @@ public final class SettingWidget {
             // An empty box still needs a mark to aim at.
             underlineX = Math.min(valueX, right - 6);
         } else {
-            String value = numberText(font, n, w);
+            String value = numberText(n, bare);
             valueX = right - font.width(value);
             context.text(font, value, valueX, valueY, highlight, false);
             underlineX = valueX;
@@ -532,30 +764,31 @@ public final class SettingWidget {
         context.fill(knob - 1, barY - 1, knob + 2, barY + TRACK + 1, GuiTheme.accentText());
     }
 
-    // The value and a mark that the row opens. An open row lists every choice below its name.
-    private static void renderChoice(GuiGraphicsExtractor context, Font font, EnumSetting<?> choice, int x, int y,
-                                     int w, int ty, int nameColor, int mouseX, int mouseY, boolean hoverAllowed,
-                                     Host host) {
+    // The value and a mark that the row opens. An open row lists every choice below its value.
+    private static void renderChoice(GuiGraphicsExtractor context, Font font, EnumSetting<?> choice, String beside,
+                                     int x, int y, int w, int ty, int mouseX, int mouseY,
+                                     boolean hoverAllowed, Host host) {
         boolean open = host.isOpen(choice);
         int markX = x + w - PAD - RenderUtil.CHEVRON_WIDTH;
         RenderUtil.chevron(context, markX, y + (GuiTheme.SETTING_HEIGHT - RenderUtil.CHEVRON_HEIGHT) / 2, !open,
             GuiTheme.textFaint());
         int valueRight = markX - 4;
-        // The name gives way first and keeps half the row.
-        String name = trimEnd(font, choice.label(), Math.max((w - 2 * PAD) / 2,
-            valueRight - VALUE_GAP - font.width(choice.getValueString()) - x - PAD));
-        context.text(font, name, x + PAD, ty, nameColor, false);
-        String value = trimEnd(font, choice.getValueString(), valueRight - VALUE_GAP - x - PAD - font.width(name));
-        context.text(font, value, valueRight - font.width(value), ty, GuiTheme.accentText(), false);
+        List<String> value = valueLines(font, choice, beside, w);
+        for (int i = 0; i < value.size(); i++) {
+            String line = trimEnd(font, value.get(i), valueRight - x - PAD);
+            context.text(font, line, valueRight - font.width(line), ty + i * NAME_PITCH, GuiTheme.accentText(), false);
+        }
         if (!open) {
             return;
         }
+        Stack options = options(font, choice, w);
+        int listTop = optionsTop(font, choice, beside, y, w);
         for (int i = 0; i < choice.count(); i++) {
-            int top = optionTop(y, i);
-            boolean over = hoverAllowed && isOver(mouseX, mouseY, x, top, w, OPTION_HEIGHT);
+            int top = listTop + options.top(i);
+            boolean over = hoverAllowed && isOver(mouseX, mouseY, x, top, w, options.height(i));
             boolean chosen = choice.isChosen(i);
             if (over) {
-                context.fill(x, top, x + w, top + OPTION_HEIGHT, GuiTheme.HOVER_WASH);
+                context.fill(x, top, x + w, top + options.height(i), GuiTheme.HOVER_WASH);
                 context.guiRenderState.up();
             }
             int dotX = x + PAD + OPTION_INSET;
@@ -563,9 +796,12 @@ public final class SettingWidget {
             context.fill(dotX, dotY, dotX + OPTION_DOT, dotY + OPTION_DOT,
                 chosen ? GuiTheme.accent() : GuiTheme.scrollThumb());
             int labelX = dotX + OPTION_DOT + OPTION_GAP;
-            context.text(font, trimEnd(font, choice.labelOf(i), x + w - PAD - labelX), labelX,
-                GuiTheme.textY(top, OPTION_HEIGHT),
-                chosen ? GuiTheme.accentText() : over ? GuiTheme.text() : GuiTheme.textDim(), false);
+            int colour = chosen ? GuiTheme.accentText() : over ? GuiTheme.text() : GuiTheme.textDim();
+            List<String> lines = options.lines().get(i);
+            for (int line = 0; line < lines.size(); line++) {
+                context.text(font, trimEnd(font, lines.get(line), x + w - PAD - labelX), labelX,
+                    GuiTheme.textY(top, OPTION_HEIGHT) + line * NAME_PITCH, colour, false);
+            }
         }
     }
 
@@ -679,13 +915,10 @@ public final class SettingWidget {
         context.fill(at, y, at + 1, y + BAR_HEIGHT, color);
     }
 
-    private static void renderText(GuiGraphicsExtractor context, Font font, TextSetting t,
-                                   int x, int y, int w, int nameColor, int ty, Host host) {
-        // The name gives way first. The value keeps at least half the row.
-        String name = trimEnd(font, t.label(), (w - 2 * PAD) / 2);
-        context.text(font, name, x + PAD, ty, nameColor, false);
+    private static void renderText(GuiGraphicsExtractor context, Font font, TextSetting t, String label,
+                                   int x, int w, int ty, Host host) {
         boolean editing = host.isEditing(t);
-        int room = roomBeside(font, name, w);
+        int room = roomAfter(font, label, w);
         if (editing) {
             host.getEditField().render(context, font, x + w - PAD - room, ty, room,
                 GuiTheme.accentText(), true);
@@ -700,23 +933,45 @@ public final class SettingWidget {
             t.isBlank() ? GuiTheme.textFaint() : GuiTheme.text(), false);
     }
 
-    public static int blockHeight(SettingBlock block, Host host) {
-        return rowsHeight(block, layout(block), host) + (ResetFoot.shows(block) ? GuiTheme.SETTING_HEIGHT : 0);
+    public static int blockHeight(SettingBlock block, int rowW, Host host) {
+        return host.heightOf(block, rowW);
     }
 
-    private static int rowsHeight(SettingBlock block, Layout layout, Host host) {
+    // Worked out afresh. The host asks once and keeps the answer.
+    static int measure(SettingBlock block, int rowW, Host host) {
+        return rows(ClientFonts.gui(), block, blockContentWidth(rowW), host).height()
+            + (ResetFoot.shows(block) ? GuiTheme.SETTING_HEIGHT : 0);
+    }
+
+    // How every row of a block is set. A row that is not shown has no name and no height.
+    private record Rows(Layout layout, Name[] names, int[] heights, int height) {
+    }
+
+    private static Rows rows(Font font, SettingBlock block, int cw, Host host) {
+        Layout layout = layout(block);
+        Name[] names = new Name[block.rows()];
+        int[] heights = new int[block.rows()];
         int height = 4;
         for (int i = 0; i < block.rows(); i++) {
             if (layout.shown[i]) {
-                height += rowHeight(block.row(i), host);
+                Setting<?> setting = block.row(i);
+                int w = layout.width(i, cw);
+                names[i] = nameOf(font, setting, block.holdable(setting), w, host);
+                heights[i] = names[i].lift() + lineHeight(font, setting, names[i], w, host);
+                height += heights[i];
             }
         }
-        return height;
+        return new Rows(layout, names, heights, height);
     }
 
     // A row is shown whilst it is visible and no setting above it in its family is folded. A
     // module's bind comes last and always shows.
     private record Layout(int[] indent, boolean[] shown, boolean[] parent) {
+
+        // What a row keeps of the block once it has stepped in and left room for its fold mark.
+        private int width(int row, int cw) {
+            return cw - indent[row] - (parent[row] ? FOLD_ZONE : 0);
+        }
     }
 
     // A sub option only steps in whilst it follows its parent or sibling
@@ -784,11 +1039,12 @@ public final class SettingWidget {
         Font font = ClientFonts.gui();
         int cx = blockContentX(rowX);
         int cw = blockContentWidth(rowW);
-        Layout layout = layout(block);
+        Rows rows = rows(font, block, cw, host);
+        Layout layout = rows.layout();
         ResetMarks.Strip strip = new ResetMarks.Strip(block, layout.shown, rowX, cx + cw);
         int x = rowX + INDENT;
         int right = rowX + rowW - 2;
-        int bottom = rowY + rowsHeight(block, layout, host) + (strip.hasFoot() ? GuiTheme.SETTING_HEIGHT : 0) - 2;
+        int bottom = rowY + rows.height() + (strip.hasFoot() ? GuiTheme.SETTING_HEIGHT : 0) - 2;
         RenderUtil.roundedRect(context, x, rowY, right, bottom, GuiTheme.CORNER,
             GuiTheme.bgSetting(), false, true);
         context.fill(x, rowY, x + 1, bottom, GuiTheme.accentOn(GuiTheme.bgSetting(), 0.55f));
@@ -800,7 +1056,7 @@ public final class SettingWidget {
                 continue;
             }
             Setting<?> setting = block.row(i);
-            int h = rowHeight(setting, host);
+            int h = rows.heights()[i];
             int indent = layout.indent[i];
             if (indent > 0) {
                 subGuide(context, cx, y, indent, h);
@@ -813,7 +1069,8 @@ public final class SettingWidget {
                 sw -= FOLD_ZONE;
             }
             strip.wash(context, i, sx, y, sw, h);
-            render(context, font, setting, block.holdable(setting), sx, y, sw, mouseX, mouseY, hoverAllowed, host);
+            render(context, font, setting, rows.names()[i], block.holdable(setting), sx, y, sw, mouseX, mouseY,
+                hoverAllowed, host);
             strip.mark(context, i, y, h, textTop(setting, y), mouseX, mouseY, hoverAllowed, host);
             y += h;
         }
@@ -822,20 +1079,31 @@ public final class SettingWidget {
         }
     }
 
-    // A middle press waits whilst a drag holds a value because the drag would write over the reset
-    // on the next frame.
     public static boolean clickBlock(SettingBlock block, double mx, double my, int rowX, int rowY,
                                      int rowW, int button, Host host, Drag drag) {
+        boolean taken = press(block, mx, my, rowX, rowY, rowW, button, host, drag);
+        if (taken) {
+            host.forgetHeights();
+        }
+        return taken;
+    }
+
+    // A middle press waits whilst a drag holds a value because the drag would write over the reset
+    // on the next frame.
+    private static boolean press(SettingBlock block, double mx, double my, int rowX, int rowY,
+                                 int rowW, int button, Host host, Drag drag) {
         int cx = blockContentX(rowX);
         int cw = blockContentWidth(rowW);
         int y = rowY + 2;
-        Layout layout = layout(block);
+        Rows rows = rows(ClientFonts.gui(), block, cw, host);
+        Layout layout = rows.layout();
         for (int i = 0; i < block.rows(); i++) {
             if (!layout.shown[i]) {
                 continue;
             }
             Setting<?> setting = block.row(i);
-            int h = rowHeight(setting, host);
+            Name name = rows.names()[i];
+            int h = rows.heights()[i];
             if (ResetMarks.inZone(mx, my, rowX, y)) {
                 if (!drag.isActive()) {
                     new ResetMarks.Strip(block, layout.shown, rowX, cx + cw).press(i, button);
@@ -860,7 +1128,13 @@ public final class SettingWidget {
                     return true;
                 }
                 drag.indent = sx - cx;
-                click(setting, block.holdable(setting), mx, my, sx, y, cw - (sx - cx), button, host, drag);
+                // A press on a line the name runs on to is a press on the name. A slider still
+                // goes to where the press was.
+                int line = y + name.lift();
+                boolean onName = my < line;
+                click(setting, block.holdable(setting), name,
+                    onName && !(setting instanceof NumberSetting) ? sx + PAD : mx, Math.max(my, line), sx, line,
+                    layout.width(i, cw), button, host, drag);
                 return true;
             }
             y += h;
@@ -872,8 +1146,28 @@ public final class SettingWidget {
         return false;
     }
 
-    private static String keyLabel(KeybindSetting bind, Host host) {
-        return host.isBinding(bind) ? BindCapture.LISTENING : bind.getValueString();
+    // The name of a key in the lines of its chip. A key held with modifiers is broken after a
+    // plus where the row is too narrow for the whole of it.
+    private static List<String> keyLines(Font font, KeybindSetting bind, Host host, int w) {
+        String label = host.isBinding(bind) ? BindCapture.LISTENING : bind.getValueString();
+        int room = w - 2 * PAD - CHIP_PAD;
+        List<String> lines = new ArrayList<>();
+        int from = 0;
+        while (font.width(label.substring(from)) > room) {
+            int cut = -1;
+            for (int next = label.indexOf(Bind.JOIN, from) + 1;
+                 next > 0 && next < label.length() && font.width(label.substring(from, next)) <= room;
+                 next = label.indexOf(Bind.JOIN, next) + 1) {
+                cut = next;
+            }
+            if (cut < 0) {
+                break;
+            }
+            lines.add(label.substring(from, cut));
+            from = cut;
+        }
+        lines.add(trimEnd(font, label.substring(from), room));
+        return lines;
     }
 
     private static String wayLabel(KeybindSetting bind) {
@@ -881,46 +1175,61 @@ public final class SettingWidget {
     }
 
     private static int chipWidth(Font font, String label) {
-        return font.width(label) + 8;
+        return font.width(label) + CHIP_PAD;
     }
 
-    private static int wayChipRight(Font font, String keyLabel, int x, int w) {
-        return x + w - PAD - chipWidth(font, keyLabel) - CHIP_GAP;
+    private static int chipWidth(Font font, List<String> lines) {
+        int widest = 0;
+        for (String line : lines) {
+            widest = Math.max(widest, chipWidth(font, line));
+        }
+        return widest;
     }
 
-    private static boolean overWayChip(Font font, KeybindSetting bind, Host host, double mx, int x, int w) {
-        int right = wayChipRight(font, keyLabel(bind, host), x, w);
-        return mx >= right - chipWidth(font, wayLabel(bind)) && mx < right;
+    private static int wayChipRight(Font font, List<String> key, boolean stacked, int x, int w) {
+        int right = x + w - PAD;
+        return stacked ? right : right - chipWidth(font, key) - CHIP_GAP;
+    }
+
+    // The chip stands on the first line under the name whether the key shares that line or not.
+    private static boolean overWayChip(Font font, KeybindSetting bind, boolean stacked, Host host,
+                                       double mx, double my, int x, int y, int w) {
+        int right = wayChipRight(font, keyLines(font, bind, host, w), stacked, x, w);
+        return mx >= right - chipWidth(font, wayLabel(bind)) && mx < right
+            && my >= y && my < y + GuiTheme.SETTING_HEIGHT;
     }
 
     private static void chip(GuiGraphicsExtractor context, Font font, int right, int y,
-                             String label, boolean listening, boolean lit) {
-        int h = GuiTheme.SETTING_HEIGHT - 4;
-        int left = right - chipWidth(font, label);
+                             List<String> lines, boolean listening, boolean lit) {
+        int line = GuiTheme.SETTING_HEIGHT - 4;
+        int left = right - chipWidth(font, lines);
         int top = y + 2;
-        RenderUtil.roundedRect(context, left, top, right, top + h, 2,
+        RenderUtil.roundedRect(context, left, top, right, top + line + (lines.size() - 1) * NAME_PITCH, 2,
             listening ? GuiTheme.accentOn(GuiTheme.bgRow(), 0.5f) : lit ? GuiTheme.bgRowHover() : GuiTheme.bgRow());
         context.guiRenderState.up();
-        context.text(font, label, left + 4, GuiTheme.textY(top, h),
-            listening ? GuiTheme.accentText() : lit ? GuiTheme.text() : GuiTheme.textDim(), false);
+        int colour = listening ? GuiTheme.accentText() : lit ? GuiTheme.text() : GuiTheme.textDim();
+        for (int i = 0; i < lines.size(); i++) {
+            context.text(font, lines.get(i), left + CHIP_PAD / 2, GuiTheme.textY(top, line) + i * NAME_PITCH, colour,
+                false);
+        }
     }
 
     // The hit test has already been done by the caller. Each kind of row says whether the press
     // changed something worth saving.
-    private static void click(Setting<?> setting, boolean holdable, double mx, double my, int x, int y,
-                              int width, int button, Host host, Drag drag) {
+    private static void click(Setting<?> setting, boolean holdable, Name name, double mx, double my,
+                              int x, int y, int width, int button, Host host, Drag drag) {
         if (!InputUtil.isLeft(button) && !InputUtil.isRight(button)) {
             return;
         }
         boolean left = InputUtil.isLeft(button);
         boolean changed = switch (setting) {
-            case KeybindSetting k -> clickBind(k, holdable, mx, x, width, host);
+            case KeybindSetting k -> clickBind(k, holdable, name.tight(), mx, my, x, y, width, host);
             case BoolSetting b -> {
                 b.toggle();
                 yield true;
             }
-            case NumberSetting n -> clickNumber(n, left, mx, my, x, y, width, host, drag);
-            case EnumSetting<?> e -> clickChoice(e, left, my, y, host);
+            case NumberSetting n -> clickNumber(n, left, name.tight(), mx, my, x, y, width, host, drag);
+            case EnumSetting<?> e -> clickChoice(e, left, name.beside(), my, y, width, host);
             case ColorSetting c -> clickColor(c, left, mx, my, x, y, width, host, drag);
             case PickList<?> r -> {
                 host.openPicker(r);
@@ -930,7 +1239,7 @@ public final class SettingWidget {
                 host.startEditing(t);
                 yield false;
             }
-            case RankSetting<?> r -> clickRank(r, left, my, y, drag);
+            case RankSetting<?> r -> clickRank(r, left, my, y, width, drag);
             case GridSetting g -> clickGrid(g, left, mx, my, x, y, width, drag);
             // Whatever the action changes saves itself. The row holds nothing.
             case ActionSetting a -> {
@@ -944,9 +1253,9 @@ public final class SettingWidget {
         }
     }
 
-    private static boolean clickBind(KeybindSetting bind, boolean holdable, double mx, int x, int width,
-                                     Host host) {
-        if (holdable && overWayChip(ClientFonts.gui(), bind, host, mx, x, width)) {
+    private static boolean clickBind(KeybindSetting bind, boolean holdable, boolean stacked, double mx,
+                                     double my, int x, int y, int width, Host host) {
+        if (holdable && overWayChip(ClientFonts.gui(), bind, stacked, host, mx, my, x, y, width)) {
             bind.setHold(!bind.isHold());
             return true;
         }
@@ -954,9 +1263,9 @@ public final class SettingWidget {
         return false;
     }
 
-    private static boolean clickNumber(NumberSetting number, boolean left, double mx, double my, int x, int y,
-                                       int width, Host host, Drag drag) {
-        if (left && overNumberValue(ClientFonts.gui(), mx, my, number, x, y, width)) {
+    private static boolean clickNumber(NumberSetting number, boolean left, boolean bare, double mx, double my,
+                                       int x, int y, int width, Host host, Drag drag) {
+        if (left && overNumberValue(ClientFonts.gui(), mx, my, number, bare, x, y, width)) {
             host.startEditing(number);
             return false;
         }
@@ -967,8 +1276,11 @@ public final class SettingWidget {
     }
 
     // A right press steps to the next choice without opening the list.
-    private static boolean clickChoice(EnumSetting<?> choice, boolean left, double my, int y, Host host) {
-        int option = host.isOpen(choice) ? optionAt(choice, my, y) : -1;
+    private static boolean clickChoice(EnumSetting<?> choice, boolean left, String beside, double my, int y,
+                                       int width, Host host) {
+        Font font = ClientFonts.gui();
+        int option = host.isOpen(choice)
+            ? options(font, choice, width).at(my - optionsTop(font, choice, beside, y, width)) : -1;
         if (option >= 0) {
             choice.choose(option);
         } else if (!left) {
@@ -1003,13 +1315,13 @@ public final class SettingWidget {
     }
 
     // A left press waits to see whether it becomes a drag. Release decides.
-    private static boolean clickRank(RankSetting<?> rank, boolean left, double my, int y, Drag drag) {
-        int index = entryAt(rank, my, y);
+    private static boolean clickRank(RankSetting<?> rank, boolean left, double my, int y, int width, Drag drag) {
+        int index = Entries.of(ClientFonts.gui(), rank, width).stack().at(my - entriesTop(y));
         if (index < 0) {
             return false;
         }
         if (left) {
-            drag.grab(rank, index, my, entryTop(y, 0));
+            drag.grab(rank, index, width, my, entriesTop(y));
             return false;
         }
         rank.toggle(index);

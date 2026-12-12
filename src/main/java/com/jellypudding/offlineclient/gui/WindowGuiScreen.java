@@ -263,11 +263,13 @@ public final class WindowGuiScreen extends GuiScreenBase {
         if (!expanded.contains(module.getName())) {
             return MODULE_ROW;
         }
-        return MODULE_ROW + SettingWidget.blockHeight(SettingBlock.of(module), settings);
+        return MODULE_ROW + SettingWidget.blockHeight(SettingBlock.of(module), blockWidth(), settings);
     }
 
-    private static int blockWidth(int rowWidth) {
-        return Math.min(rowWidth, BLOCK_WIDTH);
+    // Never narrower for a scroll bar. A name runs on by the width and a list whose height
+    // hung on its own bar could flip between the two for ever.
+    private int blockWidth() {
+        return Math.min(listWidth() - GuiTheme.SCROLL_GUTTER, BLOCK_WIDTH);
     }
 
     private int totalHeight() {
@@ -332,7 +334,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
         context.guiRenderState.up();
 
         boolean mouseInView = SettingWidget.isOver(mouseX, mouseY, x, top, rowW, h);
-        drag.follow(SettingWidget.blockContentX(x), SettingWidget.blockContentWidth(blockWidth(rowW)), mouseX,
+        drag.follow(SettingWidget.blockContentX(x), SettingWidget.blockContentWidth(blockWidth()), mouseX,
             mouseY);
 
         context.enableScissor(x, top, x + rowW, top + h);
@@ -406,7 +408,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
             description = ResetMarks.withCount(module.getDescription(), changed);
         }
         if (open) {
-            SettingWidget.renderBlock(context, block, x, y + MODULE_ROW, blockWidth(w),
+            SettingWidget.renderBlock(context, block, x, y + MODULE_ROW, blockWidth(),
                 mouseX, mouseY, hoverAllowed, settings);
         }
     }
@@ -467,7 +469,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
                 return true;
             }
             if (my >= rowY + MODULE_ROW && my < rowY + rowH) {
-                SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, rowY + MODULE_ROW, blockWidth(rowW),
+                SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, rowY + MODULE_ROW, blockWidth(),
                     button, settings, drag);
                 return true;
             }

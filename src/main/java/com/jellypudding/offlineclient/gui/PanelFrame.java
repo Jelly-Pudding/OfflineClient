@@ -66,6 +66,13 @@ public abstract class PanelFrame {
 
     protected abstract boolean clickContent(double mx, double my, int button, int viewTop, int view);
 
+    protected abstract void releaseContent();
+
+    // What lies open in the box beyond its rows. A box with a height of its own grows by it.
+    protected int openHeight() {
+        return 0;
+    }
+
     protected int footerHeight() {
         return 0;
     }
@@ -168,7 +175,7 @@ public abstract class PanelFrame {
     protected final int viewportHeight() {
         int full = contentHeight();
         int chrome = GuiTheme.HEADER_HEIGHT + footerHeight() + RIM;
-        int limit = viewHeight > 0 ? viewHeight : full;
+        int limit = viewHeight > 0 ? viewHeight + openHeight() : full;
         if (viewHeight <= 0 && floor > 0) {
             limit = floor - y - chrome;
             limit -= limit % GuiTheme.ROW_HEIGHT;
@@ -369,16 +376,17 @@ public abstract class PanelFrame {
             width = right - newX;
         }
         int full = contentHeight();
+        int open = openHeight();
         if (sizeBottom) {
-            viewHeight = Math.clamp(mouseY - y - GuiTheme.HEADER_HEIGHT - footerHeight() - RIM,
-                minView(), Math.max(minView(), full));
+            viewHeight = Math.clamp(mouseY - y - GuiTheme.HEADER_HEIGHT - footerHeight() - RIM - open,
+                minView(), Math.max(minView(), full - open));
         }
         if (sizeTop) {
             int base = y + viewportHeight();
-            int maxY = base - minView();
+            int maxY = base - minView() - open;
             int minY = Math.clamp(base - full, topLimit, Math.max(topLimit, maxY));
             int newY = Math.clamp(mouseY, minY, Math.max(minY, maxY));
-            viewHeight = base - newY;
+            viewHeight = base - newY - open;
             y = newY;
         }
     }
@@ -455,5 +463,15 @@ public abstract class PanelFrame {
         sizeRight = false;
         sizeTop = false;
         sizeBottom = false;
+        releaseContent();
+    }
+
+    // A press still held is dropped and not finished because the screen is going away.
+    public final void releaseDrags() {
+        cancelContent();
+    }
+
+    protected void cancelContent() {
+        releaseContent();
     }
 }

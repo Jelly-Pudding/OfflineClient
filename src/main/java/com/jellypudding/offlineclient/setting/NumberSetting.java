@@ -32,6 +32,10 @@ public final class NumberSetting extends Setting<Double> {
     // The highest value typed this session. The slider keeps covering it after the value drops.
     private double sessionMax;
 
+    private String longest;
+    private String longestWithUnit;
+    private double longestTop;
+
     public NumberSetting(String name, String description, double defaultValue,
                          double sliderMin, double sliderMax, double step) {
         this(name, description, defaultValue, sliderMin, sliderMax, step, "");
@@ -154,6 +158,30 @@ public final class NumberSetting extends Setting<Double> {
 
     public String write(double number) {
         return ChatUtil.decimal(number, Math.max(decimals, TYPED_PLACES));
+    }
+
+    // A unit that is a word of its own such as blocks. A sign that stands against the number is
+    // part of the number.
+    public boolean hasUnitWord() {
+        return suffix.startsWith(" ");
+    }
+
+    // The longest text a drag of the slider can bring up. The values one step in from either end
+    // count because a whole number at an end can be shorter than the fraction next to it.
+    public String longestText(boolean withUnit) {
+        double top = sliderTop();
+        if (longest == null || top != longestTop) {
+            longestTop = top;
+            longest = "";
+            for (double stop : new double[] {sliderMin, sliderMin + step, top - step, top}) {
+                String written = write(stop);
+                if (written.length() > longest.length()) {
+                    longest = written;
+                }
+            }
+            longestWithUnit = longest + suffix;
+        }
+        return withUnit ? longestWithUnit : longest;
     }
 
     private String format(double number) {

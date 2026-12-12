@@ -20,7 +20,7 @@ public final class ModuleRow {
 
     private final Module module;
     private final SettingWidget.Host host;
-    private final SettingsCard card;
+    private boolean expanded;
 
     private int x;
     private int y;
@@ -32,14 +32,31 @@ public final class ModuleRow {
     private float hoverFade;
     private long lastFrame;
 
-    public ModuleRow(Module module, SettingWidget.Host host, SettingsCard card) {
+    private final SettingWidget.Drag drag = new SettingWidget.Drag();
+
+    public ModuleRow(Module module, SettingWidget.Host host) {
         this.module = module;
         this.host = host;
-        this.card = card;
     }
 
-    public static int totalHeight(List<ModuleRow> rows) {
-        return rows.size() * GuiTheme.ROW_HEIGHT;
+    public Module getModule() {
+        return module;
+    }
+
+    public boolean isExpanded() {
+        return expanded;
+    }
+
+    public void setExpanded(boolean expanded) {
+        this.expanded = expanded;
+    }
+
+    public static int totalHeight(List<ModuleRow> rows, int width) {
+        int total = 0;
+        for (ModuleRow row : rows) {
+            total += row.getHeight(width);
+        }
+        return total;
     }
 
     public static void renderAll(GuiGraphicsExtractor context, List<ModuleRow> rows, int x, int viewTop,
@@ -47,12 +64,25 @@ public final class ModuleRow {
         boolean inView = SettingWidget.isOver(mouseX, mouseY, x, viewTop, width, view);
         int rowY = viewTop - offset;
         for (ModuleRow row : rows) {
+            int rowH = row.getHeight(width);
             row.place(x, rowY, width, mouseX, mouseY, inView);
-            if (rowY + GuiTheme.ROW_HEIGHT > viewTop && rowY < viewTop + view) {
+            if (rowY + rowH > viewTop && rowY < viewTop + view) {
                 row.render(context, mouseX, mouseY);
             }
-            rowY += GuiTheme.ROW_HEIGHT;
+            rowY += rowH;
         }
+    }
+
+    // The settings under a row stop short of the scroll bar. The row itself runs under it.
+    static int blockWidth(int rowWidth) {
+        return rowWidth - GuiTheme.SCROLL_GUTTER;
+    }
+
+    public int getHeight(int rowWidth) {
+        if (!expanded) {
+            return GuiTheme.ROW_HEIGHT;
+        }
+        return GuiTheme.ROW_HEIGHT + SettingWidget.blockHeight(SettingBlock.of(module), blockWidth(rowWidth), host);
     }
 
     private void place(int x, int y, int width, int mouseX, int mouseY, boolean hoverAllowed) {
@@ -73,10 +103,9 @@ public final class ModuleRow {
 
         boolean hovered = hoverActive
             && SettingWidget.isOver(mouseX, mouseY, x, y, w, GuiTheme.ROW_HEIGHT);
-        boolean open = card.shows(module);
 
         boolean on = module.isEnabled();
-        context.fill(x, y, x + w, y + h, GuiTheme.rowFill(on, open ? 1 : hoverFade));
+        context.fill(x, y, x + w, y + h, GuiTheme.rowFill(on, hoverFade));
         context.fill(x, y + h, x + w, y + GuiTheme.ROW_HEIGHT, GuiTheme.RULE);
 
         context.guiRenderState.up();
@@ -85,7 +114,8 @@ public final class ModuleRow {
         }
         boolean starred = Favourites.has(module);
         boolean starShown = starred || hovered;
-        int changed = ResetMarks.shownChanges(SettingBlock.of(module));
+        SettingBlock block = SettingBlock.of(module);
+        int changed = ResetMarks.shownChanges(block);
         // A fixed inset keeps the name still when the accent bar appears. Only a star that stays
         // takes room from the name. The one a pointer brings lies over the end of a long name.
         int nameRight = starred ? starX() : x + w - ARROW_ZONE;
@@ -93,8 +123,8 @@ public final class ModuleRow {
         renderName(context, font, module.getName(), x + NAME_INSET, nameRight, GuiTheme.textY(y, h),
             on ? GuiTheme.text() : GuiTheme.textDim(), changed > 0);
         context.disableScissor();
-        renderArrow(context, x + w, y, h,
-            open ? GuiTheme.accentText() : hovered ? GuiTheme.text() : GuiTheme.scrollThumb());
+        renderArrow(context, x + w, y, h, expanded,
+            expanded ? GuiTheme.accentText() : hovered ? GuiTheme.text() : GuiTheme.scrollThumb());
 
         boolean overStar = hovered && mouseX >= starX() && mouseX < starX() + STAR_ZONE;
         if (starShown) {
@@ -107,6 +137,13 @@ public final class ModuleRow {
             host.setTooltip(overStar
                 ? (starred ? "Take out of your favourites" : "Add to your favourites")
                 : ResetMarks.withCount(module.getDescription(), changed));
+        }
+
+        if (expanded) {
+            int blockW = blockWidth(w);
+            drag.follow(SettingWidget.blockContentX(x), SettingWidget.blockContentWidth(blockW), mouseX, mouseY);
+            SettingWidget.renderBlock(context, block, x, y + GuiTheme.ROW_HEIGHT, blockW,
+                mouseX, mouseY, hoverActive, host);
         }
     }
 
@@ -126,8 +163,8 @@ public final class ModuleRow {
         }
     }
 
-    static void renderArrow(GuiGraphicsExtractor context, int rowRight, int y, int h, int colour) {
-        RenderUtil.sideChevron(context, rowRight - ARROW_INSET, y + (h - RenderUtil.CHEVRON_WIDTH) / 2, colour);
+    static void renderArrow(GuiGraphicsExtractor context, int rowRight, int y, int h, boolean open, int colour) {
+        RenderUtil.chevron(context, rowRight - ARROW_INSET, y + (h - RenderUtil.CHEVRON_HEIGHT) / 2, !open, colour);
     }
 
     private void fadeHover(boolean hovered) {
@@ -157,11 +194,26 @@ public final class ModuleRow {
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
-        if (!placed || !SettingWidget.isOver(mx, my, x, y, width, GuiTheme.ROW_HEIGHT)) {
+        if (!placed) {
             return false;
         }
-        clickModule(module, button, mx >= starX() && mx < starX() + STAR_ZONE, mx >= x + width - ARROW_ZONE,
-            () -> card.toggle(SettingBlock.of(module), x, x + width, y));
-        return true;
+        if (SettingWidget.isOver(mx, my, x, y, width, GuiTheme.ROW_HEIGHT)) {
+            clickModule(module, button, mx >= starX() && mx < starX() + STAR_ZONE, mx >= x + width - ARROW_ZONE,
+                () -> expanded = !expanded);
+            return true;
+        }
+        if (!expanded) {
+            return false;
+        }
+        return SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, y + GuiTheme.ROW_HEIGHT,
+            blockWidth(width), button, host, drag);
+    }
+
+    public void mouseReleased() {
+        drag.release();
+    }
+
+    public void cancelDrag() {
+        drag.cancel();
     }
 }

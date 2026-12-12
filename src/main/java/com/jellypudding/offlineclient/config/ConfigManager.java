@@ -53,7 +53,7 @@ public final class ConfigManager {
 
     // Raised whenever saved values need a one time conversion on load. SaveConversion reads
     // across a save written below it.
-    private static final int CONFIG_VERSION = 5;
+    private static final int CONFIG_VERSION = 6;
 
     // A scroll held on a setting then writes once when it stops.
     private static final long QUIET_MS = 2000;

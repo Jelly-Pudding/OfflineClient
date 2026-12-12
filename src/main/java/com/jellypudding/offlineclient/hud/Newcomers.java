@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-// A piece the player switches on or puts back at its starting place that would lie over another
-// takes the nearest free place. Nothing else ever moves.
+// A piece the player switches on or puts back at its starting place takes the nearest free place
+// when it would lie over another or where the game draws a part of its own. Nothing else ever moves.
 final class Newcomers {
 
     private final HudManager manager;
@@ -59,6 +59,7 @@ final class Newcomers {
                 taken.add(other.box());
             }
         }
+        taken.addAll(manager.passing(screenWidth, screenHeight));
         boolean moved = false;
         for (HudElement piece : pieces) {
             if (piece.liesOver()) {

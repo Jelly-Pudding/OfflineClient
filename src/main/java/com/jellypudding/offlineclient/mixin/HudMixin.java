@@ -175,6 +175,15 @@ public class HudMixin {
     }
 
     @WrapOperation(
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/Hud;extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
+    private void placeActionBar(Hud hud, GuiGraphicsExtractor context, DeltaTracker delta,
+                                Operation<Void> original) {
+        offlineclient$place(GamePart.ACTION_BAR, context, () -> original.call(hud, context, delta));
+    }
+
+    @WrapOperation(
         method = "extractPlayerHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/Hud;extractArmor(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/entity/player/Player;IIII)V"))

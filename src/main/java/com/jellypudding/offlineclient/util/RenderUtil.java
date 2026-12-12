@@ -206,13 +206,6 @@ public final class RenderUtil {
         return false;
     }
 
-    // The same mark turned to point right at what opens beside a row.
-    public static void sideChevron(GuiGraphicsExtractor context, int x, int y, int color) {
-        for (int i = 0; i < CHEVRON_HEIGHT; i++) {
-            context.fill(x + i, y + i, x + i + 1, y + CHEVRON_WIDTH - i, color);
-        }
-    }
-
     // The widest row sits at the open end.
     private static int chevronRow(int y, int i, boolean down) {
         return down ? y + i : y + CHEVRON_HEIGHT - 1 - i;
@@ -415,6 +408,10 @@ public final class RenderUtil {
         }
     }
 
+    private static final String HYPHEN = "-";
+    // A broken word carries at least this many letters on to its next line.
+    private static final int FEWEST_CARRIED = 3;
+
     // Broken on spaces at the given width. A word longer than that keeps
     // its own line and overflows.
     public static List<String> wrap(Font font, String text, int room) {
@@ -433,6 +430,36 @@ public final class RenderUtil {
             lines.add(line.toString());
         }
         return lines;
+    }
+
+    // Broken on spaces like wrap. A word longer than the width is broken as well and its line
+    // ends in a hyphen.
+    public static List<String> wrapBreaking(Font font, String text, int room) {
+        List<String> lines = new ArrayList<>();
+        for (String line : wrap(font, text, room)) {
+            String rest = line;
+            int cut = breakAt(font, rest, room);
+            while (cut > 0) {
+                lines.add(rest.substring(0, cut) + HYPHEN);
+                rest = rest.substring(cut);
+                cut = breakAt(font, rest, room);
+            }
+            lines.add(rest);
+        }
+        return lines;
+    }
+
+    // How many letters of a word too long for its line stay on it before the hyphen. Nought for
+    // a word that fits and for one that is too short to break.
+    private static int breakAt(Font font, String word, int room) {
+        if (font.width(word) <= room) {
+            return 0;
+        }
+        int cut = word.length() - FEWEST_CARRIED;
+        while (cut > 0 && font.width(word.substring(0, cut) + HYPHEN) > room) {
+            cut--;
+        }
+        return Math.max(0, cut);
     }
 
     // Rounded outwards to still cover every pixel it did.

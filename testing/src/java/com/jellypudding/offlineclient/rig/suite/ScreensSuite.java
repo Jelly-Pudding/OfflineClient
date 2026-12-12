@@ -16,13 +16,17 @@ import com.jellypudding.offlineclient.gui.TabStrip;
 import com.jellypudding.offlineclient.gui.WaypointsScreen;
 import com.jellypudding.offlineclient.gui.WorldMapScreen;
 import com.jellypudding.offlineclient.hud.HudElement;
+import com.jellypudding.offlineclient.hud.HudManager;
 import com.jellypudding.offlineclient.modules.misc.HudModule;
 import com.jellypudding.offlineclient.modules.misc.Inspector;
+import com.jellypudding.offlineclient.render.ClientFonts;
 import com.jellypudding.offlineclient.rig.RigConfig;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Drawn;
 import com.jellypudding.offlineclient.rig.core.Frames;
 import com.jellypudding.offlineclient.rig.core.Rig;
+import com.jellypudding.offlineclient.rig.core.RigFailure;
+import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.util.Modules;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.Screen;
@@ -91,6 +95,19 @@ public final class ScreensSuite implements Suite {
     private static final int BOX_TINT = 0xFF8932B8;
     private static final int BOX_SLOTS = 27;
     private static final int LEDGER_TICKS = 100;
+    private static final String ARMOUR = "Armour";
+    private static final String HELD_NAME = "Golden Sword";
+    private static final String ACTION_BAR = "The rig says this on the action bar";
+    private static final String ACTION_BAR_PART = "Action bar";
+    private static final String PART_HEIGHT = "30";
+    // Paint this solid and this dark is a plate a name can be read on.
+    private static final int PLATE_ALPHA = 0xB0;
+    private static final int PLATE_DARK = 0x40;
+    // A plate reaches no further than this past its name.
+    private static final int PLATE_REACH = 8;
+    private static final int CHANNELS = 3;
+    private static final int CHANNEL_BITS = 8;
+    private static final int CHANNEL_MASK = 0xFF;
 
     // A screen a command or a key opens. Opening it gives it something to show first and hands back
     // what takes that away again.
@@ -121,6 +138,8 @@ public final class ScreensSuite implements Suite {
             cases.add(Case.of("the HUD in the world" + at, each -> hud(each, scale)));
             cases.add(Case.of("a handful of HUD pieces keep clear of each other" + at,
                 each -> handful(each, scale)));
+            cases.add(Case.of("a piece switched on keeps off the lines the game writes over its bars" + at,
+                each -> offTheLines(each, scale)));
             cases.add(Case.of("the HUD over the debug screen" + at, each -> overDebug(each, scale)));
             cases.add(Case.of("the Module list leaves out what ships switched on" + at,
                 each -> moduleList(each, scale)));
@@ -129,6 +148,8 @@ public final class ScreensSuite implements Suite {
         for (Look look : LOOKS) {
             cases.addAll(clientScreens(look.words(), RigConfig.scales().getFirst(), look));
         }
+        cases.add(Case.of("the world map writes the name of a waypoint on a plate", ScreensSuite::mapNames));
+        cases.add(Case.of("the action bar line follows its part and hides with it", ScreensSuite::actionBarPart));
         cases.addAll(GuiPlays.cases());
         List<Case> wanted = rig.wanted(NAME, cases);
         if (wanted.isEmpty()) {
@@ -179,7 +200,7 @@ public final class ScreensSuite implements Suite {
     // piece and its picture is kept for eyes alone.
     private static void handful(Rig rig, int scale) {
         rig.frames().guiScale(scale);
-        piecesOn(rig);
+        piecesOn(rig, HANDFUL);
         picture(rig, "hud editor handful scale " + scale);
         closeScreen(rig);
         rig.client().enable(LISTED);
@@ -187,22 +208,130 @@ public final class ScreensSuite implements Suite {
     }
 
     // Leaves the editor open. A piece switched on there takes the nearest free place.
-    private static void piecesOn(Rig rig) {
+    private static void piecesOn(Rig rig, List<String> names) {
         rig.act(mc -> mc.gui.setScreen(HudEditorScreen.open()));
         rig.ticks(SETTLE_TICKS);
-        for (String name : HANDFUL) {
-            boolean found = rig.ask(mc -> {
-                for (HudElement piece : Modules.get(HudModule.class).getManager().all()) {
-                    if (piece.getName().equals(name)) {
-                        piece.setActive(true);
-                        return true;
-                    }
-                }
-                return false;
-            });
-            rig.expect(found, "The overlay has no piece called " + name);
+        for (String name : names) {
+            rig.act(mc -> piece(name).setActive(true));
             rig.ticks(SEAT_TICKS);
         }
+    }
+
+    private static HudElement piece(String name) {
+        for (HudElement piece : Modules.get(HudModule.class).getManager().all()) {
+            if (piece.getName().equals(name)) {
+                return piece;
+            }
+        }
+        throw new RigFailure("The overlay has no piece called " + name);
+    }
+
+    // The game writes the name of a newly held item and the line of the action bar over its bars.
+    // A piece that took its place there would lie under both whenever they show.
+    private static void offTheLines(Rig rig, int scale) {
+        rig.frames().guiScale(scale);
+        World world = rig.world();
+        world.gameMode("survival");
+        try {
+            piecesOn(rig, List.of(ARMOUR));
+            closeScreen(rig);
+            Props.wear(rig, "armor.head", "golden_helmet");
+            Props.wear(rig, "armor.chest", "golden_chestplate");
+            world.hotbar(0, "golden_sword");
+            world.pickSlot(1);
+            rig.ticks(SEAT_TICKS);
+            rig.act(mc -> mc.gui.hud.setOverlayMessage(Component.literal(ACTION_BAR), false));
+            world.pickSlot(0);
+            Frames.Frame frame = picture(rig, "a piece off the lines scale " + scale);
+            Drawn.Box piece = placeOf(rig, ARMOUR);
+            for (String line : List.of(HELD_NAME, ACTION_BAR)) {
+                Drawn written = frame.drawn().stream().filter(each -> each.isText() && each.text().equals(line))
+                    .findFirst().orElse(null);
+                rig.expect(written != null, "The game did not write '" + line + "'");
+                rig.expect(written.shown().cut(piece).isEmpty(), "'" + line + "' at " + written.shown()
+                    + " is written across the " + ARMOUR + " piece at " + piece);
+            }
+            audit(rig, frame);
+        } finally {
+            world.clearInventory();
+            world.gameMode("creative");
+            // What a player in survival is handed unlocks recipes. That toast would lie over the
+            // screens drawn after this.
+            rig.act(mc -> mc.gui.toastManager().clear());
+        }
+    }
+
+    private static Drawn.Box placeOf(Rig rig, String name) {
+        return rig.ask(mc -> {
+            HudManager.Placement at = HudManager.placement(piece(name), ClientFonts.hud(),
+                mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            return new Drawn.Box(at.left(), at.top(), at.left() + at.width(), at.top() + at.height());
+        });
+    }
+
+    // The line of the action bar is a part of the game's own HUD. Switched on it is written where
+    // its part sits and the hide switch of the part takes it off the screen.
+    private static void actionBarPart(Rig rig) {
+        rig.frames().guiScale(RigConfig.scales().getFirst());
+        Drawn.Box home = actionBarLine(rig, "action bar at home");
+        Drawn.Box partHome = placeOf(rig, ACTION_BAR_PART);
+        rig.client().set(HUD, ACTION_BAR_PART, "on");
+        rig.client().set(HUD, ACTION_BAR_PART + " y", PART_HEIGHT);
+        Drawn.Box part = placeOf(rig, ACTION_BAR_PART);
+        Drawn.Box moved = actionBarLine(rig, "action bar moved");
+        rig.client().set(HUD, "Hide action bar", "on");
+        Drawn.Box hidden = actionBarLine(rig, "action bar hidden");
+        rig.expect(home != null && moved != null, "The game did not write its action bar line");
+        rig.expect(part.top() != partHome.top(), "The part of the action bar stayed at " + partHome);
+        rig.expect(moved.left() == home.left() && moved.top() - home.top() == part.top() - partHome.top(),
+            "The action bar line went from " + home + " to " + moved + " whilst its part went from " + partHome
+                + " to " + part);
+        rig.expect(hidden == null, "The action bar line shows at " + hidden + " with its part hidden");
+    }
+
+    // Null when the frame does not show the line.
+    private static Drawn.Box actionBarLine(Rig rig, String name) {
+        rig.act(mc -> mc.gui.hud.setOverlayMessage(Component.literal(ACTION_BAR), false));
+        return picture(rig, name).drawn().stream()
+            .filter(each -> each.isText() && each.text().equals(ACTION_BAR) && !each.shown().isEmpty())
+            .map(Drawn::box).findFirst().orElse(null);
+    }
+
+    // Land of any colour may lie under a name on the map. The name stands on a dark plate that
+    // reaches just past it.
+    private static void mapNames(Rig rig) {
+        rig.frames().guiScale(RigConfig.scales().getFirst());
+        rig.client().command("waypoint add " + WAYPOINT);
+        try {
+            worldMap(rig);
+            Frames.Frame frame = picture(rig, "world map names");
+            List<Drawn> drawn = frame.drawn();
+            int at = 0;
+            while (at < drawn.size() && !(drawn.get(at).isText() && drawn.get(at).text().equals(WAYPOINT))) {
+                at++;
+            }
+            rig.expect(at < drawn.size(), "The map does not write the name of a waypoint");
+            Drawn.Box name = drawn.get(at).box();
+            rig.expect(drawn.subList(0, at).stream().anyMatch(paint -> plateFor(paint, name)),
+                "The name of a waypoint on the map at " + name + " has no dark plate under it");
+            audit(rig, frame);
+        } finally {
+            closeScreen(rig);
+            rig.client().command("waypoint remove " + WAYPOINT);
+        }
+    }
+
+    private static boolean plateFor(Drawn paint, Drawn.Box name) {
+        if (paint.isText() || paint.alpha() < PLATE_ALPHA || !paint.box().holds(name)) {
+            return false;
+        }
+        for (int channel = 0; channel < CHANNELS; channel++) {
+            if ((paint.colour() >> channel * CHANNEL_BITS & CHANNEL_MASK) >= PLATE_DARK) {
+                return false;
+            }
+        }
+        return paint.box().width() <= name.width() + 2 * PLATE_REACH
+            && paint.box().height() <= name.height() + 2 * PLATE_REACH;
     }
 
     private static void moduleList(Rig rig, int scale) {
@@ -223,7 +352,7 @@ public final class ScreensSuite implements Suite {
     // The overlay goes on after the debug text and its own switch takes it off that screen.
     private static void overDebug(Rig rig, int scale) {
         rig.frames().guiScale(scale);
-        piecesOn(rig);
+        piecesOn(rig, HANDFUL);
         closeScreen(rig);
         rig.client().enable(LISTED);
         Set<String> withoutDebug = places(picture(rig, "hud before debug scale " + scale));

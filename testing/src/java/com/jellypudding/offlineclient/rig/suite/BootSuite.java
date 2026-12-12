@@ -26,6 +26,7 @@ import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.WindowPlace;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.duo.Duo;
+import com.jellypudding.offlineclient.rig.duo.LocalSocks;
 import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.jellypudding.offlineclient.setting.Setting;
 import com.jellypudding.offlineclient.util.GlideMirror;
@@ -50,6 +51,7 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -57,6 +59,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 
 // The game starts with the client in it and nothing went wrong on the way to the title screen.
 public final class BootSuite implements Suite {
@@ -74,6 +77,12 @@ public final class BootSuite implements Suite {
     private static final String OWN_SERVER = "its own server";
     private static final String PAPER_SERVER = "a Paper server";
     private static final String JOIN_GAP = "a packet that comes whilst a join makes the player is read without a fault";
+    private static final String CUT_IN_CASE = "a case the machine cuts off from " + PAPER_SERVER + " runs once more";
+    private static final String CUT_BEFORE = "a stage the machine cuts off from " + PAPER_SERVER
+        + " is made ready once more";
+    private static final String CUT_PROXY = "rigcut";
+    private static final int JOINED_TICKS = 20;
+    private static final int LOST_TICKS = 100;
     private static final int HEARD_ROUNDS = 20;
     private static final List<String> HEARD_BLOCKS = List.of("stone", "glass");
     // No game draws this one out when it is taken away.
@@ -120,19 +129,82 @@ public final class BootSuite implements Suite {
                 rig.closeWorld();
             }
         }
+        onPaper(rig);
+    }
+
+    // The footing again on a Paper server and then the two moments the machine can cut the game
+    // off from it. Each has to come out as one more go.
+    private static void onPaper(Rig rig) {
         List<Case> served = rig.wanted(NAME, footing(PAPER_SERVER));
-        if (served.isEmpty()) {
+        List<String> cuts = Stream.of(CUT_IN_CASE, CUT_BEFORE).filter(name -> rig.wants(NAME, name)).toList();
+        if (served.isEmpty() && cuts.isEmpty()) {
             return;
         }
         if (!Duo.available()) {
             served.forEach(each -> rig.skip(NAME, each.name(), Duo.NO_SERVER));
+            cuts.forEach(name -> rig.skip(NAME, name, Duo.NO_SERVER));
             return;
         }
         Duo duo = Duo.alone(rig, PaperServer.Setup.plain());
         try {
-            served.forEach(each -> rig.run(NAME, each));
+            Stage stage = new Stage(rig);
+            Runnable back = () -> {
+                if (!stage.worldStands()) {
+                    duo.rejoin();
+                }
+            };
+            served.forEach(each -> rig.run(NAME, each, back));
+            if (cuts.contains(CUT_IN_CASE)) {
+                Cut cut = new Cut(duo);
+                rig.run(NAME, Case.of(CUT_IN_CASE, each -> {
+                    cut.once(each);
+                    Stage.expectAlive(each);
+                }), back);
+            }
+            if (cuts.contains(CUT_BEFORE)) {
+                Cut cut = new Cut(duo);
+                rig.run(NAME, Case.of(CUT_BEFORE, Stage::expectAlive), () -> {
+                    back.run();
+                    cut.once(rig);
+                    Stage.expectAlive(rig);
+                });
+            }
         } finally {
             duo.close();
+        }
+    }
+
+    // Cuts the line to the server the first time it is asked and never again. The game joins
+    // through a proxy of the rig and the proxy resets the line the way the machine does.
+    private static final class Cut {
+
+        private final Duo duo;
+        private boolean done;
+
+        private Cut(Duo duo) {
+            this.duo = duo;
+        }
+
+        private void once(Rig rig) {
+            if (done) {
+                return;
+            }
+            done = true;
+            try (LocalSocks socks = LocalSocks.open()) {
+                rig.client().command("proxy add " + CUT_PROXY + " 127.0.0.1:" + socks.port() + " socks5");
+                rig.client().command("proxy use " + CUT_PROXY);
+                try {
+                    duo.rejoin();
+                    rig.ticks(JOINED_TICKS);
+                    socks.reset();
+                    rig.until("the game to lose the server", LOST_TICKS, mc -> mc.player == null);
+                } finally {
+                    rig.client().disable("Proxy");
+                    rig.client().command("proxy remove " + CUT_PROXY);
+                }
+            } catch (IOException e) {
+                throw new RigFailure("The proxy that cuts the line could not be opened", e);
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package com.jellypudding.offlineclient.rig.report;
 
 import com.jellypudding.offlineclient.rig.core.Outcome;
+import com.jellypudding.offlineclient.rig.core.Rig;
 import com.jellypudding.offlineclient.rig.core.Verdict;
 
 import java.nio.file.Path;
@@ -10,7 +11,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// The plain summary of a run. One line for each suite and then every case that did not pass.
+// The plain summary of a run. One line for each suite and then every case that did not pass or
+// passed with something to tell.
 final class Summary {
 
     private static final String PASSED_LINE = "RESULT PASSED";
@@ -19,6 +21,7 @@ final class Summary {
     private static final String KNOWN_LABEL = "KNOWN ";
     private static final String FIXED_LABEL = "FIXED ";
     private static final String FIXED_WORDS = "mark can come off";
+    private static final String AGAIN_LABEL = "AGAIN ";
     private static final String INDENT = "\n        ";
     private static final double MILLIS = 1000.0;
 
@@ -41,12 +44,8 @@ final class Summary {
         }
         tell(text, outcomes, Verdict.FAILED, FAILED_LABEL);
         tell(text, outcomes, Verdict.KNOWN_FAULT, KNOWN_LABEL);
-        for (Outcome each : outcomes) {
-            if (each.verdict() == Verdict.PASSED && each.message().contains(FIXED_WORDS)) {
-                text.append(FIXED_LABEL).append("  ").append(each.id()).append(INDENT).append(each.message())
-                    .append('\n');
-            }
-        }
+        tellPassed(text, outcomes, FIXED_WORDS, FIXED_LABEL);
+        tellPassed(text, outcomes, Rig.RAN_AGAIN, AGAIN_LABEL);
         text.append(coverage);
         if (!sheets.isEmpty()) {
             text.append("Contact sheets ").append(sheets.size()).append(" in ").append(sheets.getFirst().getParent())
@@ -63,9 +62,21 @@ final class Summary {
     private static void tell(StringBuilder text, List<Outcome> outcomes, Verdict verdict, String label) {
         for (Outcome each : outcomes) {
             if (each.verdict() == verdict) {
-                text.append(label).append("  ").append(each.id()).append(INDENT).append(each.message()).append('\n');
+                tell(text, each, label);
             }
         }
+    }
+
+    private static void tellPassed(StringBuilder text, List<Outcome> outcomes, String words, String label) {
+        for (Outcome each : outcomes) {
+            if (each.verdict() == Verdict.PASSED && each.message().contains(words)) {
+                tell(text, each, label);
+            }
+        }
+    }
+
+    private static void tell(StringBuilder text, Outcome each, String label) {
+        text.append(label).append("  ").append(each.id()).append(INDENT).append(each.message()).append('\n');
     }
 
     private static long count(List<Outcome> outcomes, Verdict verdict) {
