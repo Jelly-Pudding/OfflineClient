@@ -1,6 +1,8 @@
 # OfflineClient
 A utility client custom designed for the anarchy lifesteal server [minecraftoffline.net](https://www.minecraftoffline.net/). This is a fabric mod for Minecraft 26.3.
 
+It was built with the help of AI (Claude Fable 5.2). Every module is played in a real game by the test rig in [testing](testing/).
+
 ## Install
 The latest jar is on the [releases page](https://github.com/Jelly-Pudding/OfflineClient/releases/latest). It is a single file that needs nothing besides Fabric Loader for Minecraft 26.3.
 
