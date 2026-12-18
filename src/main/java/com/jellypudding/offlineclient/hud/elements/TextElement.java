@@ -87,7 +87,7 @@ public final class TextElement extends RowsElement {
     private static TextRow rowOf(Font font, Component line, int color) {
         List<String> parts = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
-        line.visit((style, words) -> {
+        line.visitUnbounded((style, words) -> {
             parts.add(marks(style) + words);
             TextColor own = style.getColor();
             colors.add(own == null ? color : ARGB.opaque(own.getValue()));

@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -51,7 +52,7 @@ final class SilhouetteMask {
     private static final double CULL_MARGIN = 1;
 
     private static final RenderType BOXES = RenderType.create("offlineclient:silhouette_boxes",
-        RenderSetup.builder(ShaderPipelines.SILHOUETTE_BOXES).createRenderSetup());
+        RenderSetup.nonOitBuilder(ShaderPipelines.SILHOUETTE_BOXES).createRenderSetup());
 
     // Reused every frame. Preparing a frame drains it.
     private static final OutlineOnlyStorage STORAGE = new OutlineOnlyStorage();
@@ -81,8 +82,8 @@ final class SilhouetteMask {
                 boxVertices.upload();
             }
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "OfflineClient silhouettes", mask.getColorTextureView(), Optional.of(CLEAR), null,
-                OptionalDouble.empty())) {
+                () -> "OfflineClient silhouettes", RenderPassLayouts.COLOR_ONLY, mask.getColorTextureView(),
+                Optional.of(CLEAR), null, OptionalDouble.empty())) {
                 RenderSystem.bindDefaultUniforms(pass);
                 if (prepared != null) {
                     prepared.executeOutline(pass);

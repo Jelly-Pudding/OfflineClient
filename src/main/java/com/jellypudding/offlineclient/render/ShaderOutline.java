@@ -20,6 +20,7 @@ import com.mojang.renderpearl.api.textures.GpuSampler;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.entity.Entity;
@@ -106,8 +107,8 @@ public final class ShaderOutline {
                 || main.width <= 0 || main.height <= 0) {
                 return;
             }
-            if (!ShaderPipelines.ready(ShaderPipelines.SILHOUETTE_BOXES, ShaderPipelines.OUTLINE_ROWS,
-                ShaderPipelines.OUTLINE_EDGES)) {
+            if (!ShaderPipelines.ready(RenderPassLayouts.COLOR_ONLY.subpass(0), ShaderPipelines.SILHOUETTE_BOXES,
+                ShaderPipelines.OUTLINE_ROWS, ShaderPipelines.OUTLINE_EDGES)) {
                 fail(null);
                 return;
             }
@@ -199,16 +200,16 @@ public final class ShaderOutline {
         writeConfig(settings);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-        try (RenderPass pass = encoder.createRenderPass(() -> "OfflineClient outline rows", rows.getColorTextureView(),
-            Optional.empty(), null, OptionalDouble.empty())) {
-            pass.setPipeline(ShaderPipelines.compiled(ShaderPipelines.OUTLINE_ROWS));
+        try (RenderPass pass = encoder.createRenderPass(() -> "OfflineClient outline rows", RenderPassLayouts.COLOR_ONLY,
+            rows.getColorTextureView(), Optional.empty(), null, OptionalDouble.empty())) {
+            pass.setPipeline(ShaderPipelines.compiled(ShaderPipelines.OUTLINE_ROWS, pass.activeSubpass()));
             pass.setUniform(ShaderPipelines.OUTLINE_CONFIG, settings);
             pass.setUniform(ShaderPipelines.MASK_SAMPLER, mask.getColorTextureView(), nearest);
             pass.draw(3, 1, 0, 0);
         }
-        try (RenderPass pass = encoder.createRenderPass(() -> "OfflineClient outline edges", main.getColorTextureView(),
-            Optional.empty(), null, OptionalDouble.empty())) {
-            pass.setPipeline(ShaderPipelines.compiled(ShaderPipelines.OUTLINE_EDGES));
+        try (RenderPass pass = encoder.createRenderPass(() -> "OfflineClient outline edges", RenderPassLayouts.COLOR_ONLY,
+            main.getColorTextureView(), Optional.empty(), null, OptionalDouble.empty())) {
+            pass.setPipeline(ShaderPipelines.compiled(ShaderPipelines.OUTLINE_EDGES, pass.activeSubpass()));
             pass.setUniform(ShaderPipelines.OUTLINE_CONFIG, settings);
             pass.setUniform(ShaderPipelines.MASK_SAMPLER, mask.getColorTextureView(), nearest);
             pass.setUniform(ShaderPipelines.ROWS_SAMPLER, rows.getColorTextureView(), nearest);

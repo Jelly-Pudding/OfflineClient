@@ -9,6 +9,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
@@ -315,7 +316,7 @@ public final class DrawBatch {
             buffer.upload();
             RenderTarget target = OfflineClient.MC.gameRenderer.mainRenderTarget();
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "OfflineClient DrawBatch",
+                .createRenderPass(() -> "OfflineClient DrawBatch", RenderPassLayouts.COLOR_DEPTH,
                     target.getColorTextureView(), Optional.empty(),
                     target.getDepthTextureView(), OptionalDouble.empty())) {
                 for (int i = 0; i < draws.size(); i++) {

@@ -54,8 +54,8 @@ public final class Controls {
         rig.hear();
         rig.act(mc -> {
             long window = mc.getWindow().handle();
-            mc.keyboardHandler.keyPress(window, InputConstants.PRESS, new KeyEvent(key, letter, modifiers));
-            mc.keyboardHandler.keyPress(window, InputConstants.RELEASE, new KeyEvent(key, letter, modifiers));
+            mc.keyboardHandler.keyPress(window, InputConstants.PRESS, new KeyEvent(key, letter, modifiers, false));
+            mc.keyboardHandler.keyPress(window, InputConstants.RELEASE, new KeyEvent(key, letter, modifiers, false));
         });
     }
 

@@ -50,8 +50,8 @@ public final class OreGround implements OreSimulation.Ground {
         Blocks.GLOW_LICHEN, Blocks.VINE, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT, Blocks.SPORE_BLOSSOM,
         Blocks.HANGING_ROOTS, Blocks.MOSS_CARPET, Blocks.PALE_MOSS_CARPET, Blocks.PALE_HANGING_MOSS,
         Blocks.BIG_DRIPLEAF, Blocks.BIG_DRIPLEAF_STEM, Blocks.SMALL_DRIPLEAF,
-        Blocks.POINTED_DRIPSTONE, Blocks.SULFUR_SPIKE, Blocks.SCULK_VEIN, Blocks.SCULK_SENSOR,
-        Blocks.SCULK_SHRIEKER, Blocks.SCULK_CATALYST, Blocks.SNOW, Blocks.SWEET_BERRY_BUSH,
+        Blocks.POINTED_DRIPSTONE, Blocks.SULFUR_SPIKE, Blocks.ICICLE, Blocks.ICE_CRYSTAL, Blocks.SCULK_VEIN,
+        Blocks.SCULK_SENSOR, Blocks.SCULK_SHRIEKER, Blocks.SCULK_CATALYST, Blocks.SNOW, Blocks.SWEET_BERRY_BUSH,
         Blocks.SUGAR_CANE, Blocks.BAMBOO, Blocks.BAMBOO_SAPLING, Blocks.CACTUS, Blocks.PUMPKIN, Blocks.MELON,
         Blocks.LILY_PAD, Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK,
         Blocks.RED_MUSHROOM_BLOCK, Blocks.MUSHROOM_STEM, Blocks.BEE_NEST, Blocks.COCOA,
@@ -142,7 +142,7 @@ public final class OreGround implements OreSimulation.Ground {
     }
 
     @Override
-    public Holder<Biome> noiseBiome(int quartX, int quartY, int quartZ) {
-        return biomes.getNoiseBiome(quartX, quartY, quartZ);
+    public Holder<Biome> biome(int x, int y, int z) {
+        return biomes.getBiome(x, y, z);
     }
 }

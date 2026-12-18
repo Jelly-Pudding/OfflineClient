@@ -500,7 +500,7 @@ public final class LavaCast extends Module {
 
     private void drain() {
         int before = seen.size();
-        seen.removeIf(pos -> !mc.level.getFluidState(pos).getType().isSame(Fluids.WATER));
+        seen.removeIf(pos -> !mc.level.getFluidState(pos).is(Fluids.WATER));
         quiet = seen.size() < before ? 0 : quiet + serverTicks;
         if (!seen.isEmpty() && quiet <= Fluids.WATER.getTickDelay(mc.level) + SLACK) {
             return;
@@ -553,7 +553,7 @@ public final class LavaCast extends Module {
     }
 
     private boolean grew(Fluid fluid, BlockPos start) {
-        if (!mc.level.getFluidState(start).getType().isSame(fluid)) {
+        if (!mc.level.getFluidState(start).is(fluid)) {
             return false;
         }
         int before = seen.size();
@@ -566,7 +566,7 @@ public final class LavaCast extends Module {
             seen.add(pos);
             for (Direction side : Direction.values()) {
                 BlockPos next = pos.relative(side);
-                if (!reached.contains(next) && mc.level.getFluidState(next).getType().isSame(fluid)) {
+                if (!reached.contains(next) && mc.level.getFluidState(next).is(fluid)) {
                     reached.add(next);
                     open.add(next);
                 }

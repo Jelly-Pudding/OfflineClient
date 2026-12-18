@@ -20,6 +20,7 @@ import com.jellypudding.offlineclient.util.RenderUtil;
 import com.jellypudding.offlineclient.util.WorldWatch;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -76,8 +77,9 @@ public final class Earshot extends Module {
 
     private final RegistryListSetting<SoundEvent> sounds = new RegistryListSetting<>("Sounds",
         "The sounds to mark. Click to pick them.", BuiltInRegistries.SOUND_EVENT, List.of(
-            SoundEvents.STONE_BREAK, SoundEvents.STONE_HIT, SoundEvents.DEEPSLATE_BREAK,
-            SoundEvents.NETHERRACK_BREAK, SoundEvents.CHEST_OPEN, SoundEvents.BARREL_OPEN,
+            SoundEvents.STONE.breakSound().orElseThrow().value(), SoundEvents.STONE.hitSound().orElseThrow().value(),
+            SoundEvents.DEEPSLATE.breakSound().orElseThrow().value(),
+            SoundEvents.NETHERRACK.breakSound().orElseThrow().value(), SoundEvents.CHEST_OPEN, SoundEvents.BARREL_OPEN,
             SoundEvents.ENDER_CHEST_OPEN, SoundEvents.SHULKER_BOX_OPEN, SoundEvents.WOODEN_DOOR_OPEN,
             SoundEvents.WOODEN_TRAPDOOR_OPEN, SoundEvents.FENCE_GATE_OPEN, SoundEvents.PISTON_EXTEND,
             SoundEvents.GENERIC_EXPLODE.value(), SoundEvents.ANVIL_USE));
@@ -174,8 +176,8 @@ public final class Earshot extends Module {
                     note(sound.getSound().value(), source.getBoundingBox().getCenter());
                 }
             }
-            case ClientboundExplodePacket blast when blast.playSound() ->
-                note(blast.explosionSound().value(), blast.center());
+            case ClientboundExplodePacket blast when blast.explosionSound().isPresent() ->
+                note(blast.explosionSound().get().value(), blast.center());
             case ClientboundLevelEventPacket levelEvent -> {
                 SoundEvent sound = levelSound(levelEvent);
                 if (sound != null) {
@@ -193,16 +195,15 @@ public final class Earshot extends Module {
         return switch (packet.getType()) {
             case LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK -> {
                 BlockState broken = Block.stateById(data);
-                yield broken.isAir() ? null : broken.getSoundType().getBreakSound();
+                yield broken.isAir() ? null : broken.getSounds(mc.level).breakSound().map(Holder::value).orElse(null);
             }
             case LevelEvent.PARTICLES_AND_SOUND_DESTROY_PROGRESS -> {
                 BlockState mined = mc.level.getBlockState(pos);
-                yield mined.isAir() || pos.equals(digging) ? null : mined.getSoundType().getHitSound();
+                yield mined.isAir() || pos.equals(digging) ? null
+                    : mined.getSounds(mc.level).hitSound().map(Holder::value).orElse(null);
             }
             case LevelEvent.SOUND_DISPENSER_DISPENSE -> SoundEvents.DISPENSER_DISPENSE;
             case LevelEvent.SOUND_DISPENSER_FAIL -> SoundEvents.DISPENSER_FAIL;
-            case LevelEvent.SOUND_DISPENSER_PROJECTILE_LAUNCH -> SoundEvents.DISPENSER_LAUNCH;
-            case LevelEvent.SOUND_FIREWORK_SHOOT -> SoundEvents.FIREWORK_ROCKET_SHOOT;
             case LevelEvent.SOUND_EXTINGUISH_FIRE -> switch (data) {
                 case 0 -> SoundEvents.FIRE_EXTINGUISH;
                 case 1 -> SoundEvents.GENERIC_EXTINGUISH_FIRE;
@@ -213,11 +214,10 @@ public final class Earshot extends Module {
             case LevelEvent.SOUND_ANVIL_LAND -> SoundEvents.ANVIL_LAND;
             case LevelEvent.SOUND_BREWING_STAND_BREW -> SoundEvents.BREWING_STAND_BREW;
             case LevelEvent.SOUND_GRINDSTONE_USED -> SoundEvents.GRINDSTONE_USE;
-            case LevelEvent.SOUND_PAGE_TURN -> SoundEvents.BOOK_PAGE_TURN;
+            case LevelEvent.SOUND_PAGE_TURN -> SoundEvents.BOOK_PAGE_TURN.value();
             case LevelEvent.SOUND_SMITHING_TABLE_USED -> SoundEvents.SMITHING_TABLE_USE;
             case LevelEvent.SOUND_CRAFTER_CRAFT -> SoundEvents.CRAFTER_CRAFT;
             case LevelEvent.SOUND_CRAFTER_FAIL -> SoundEvents.CRAFTER_FAIL;
-            case LevelEvent.SOUND_WIND_CHARGE_SHOOT -> SoundEvents.WIND_CHARGE_THROW;
             case LevelEvent.SOUND_SPELL_POTION_SPLASH, LevelEvent.SOUND_INSTANT_POTION_SPLASH ->
                 SoundEvents.SPLASH_POTION_BREAK;
             case LevelEvent.COMPOSTER_FILL -> data > 0 ? SoundEvents.COMPOSTER_FILL_SUCCESS : SoundEvents.COMPOSTER_FILL;

@@ -169,7 +169,8 @@ public final class FastBreak extends Module {
         if (!isEnabled() || !mode.is(Mode.DAMAGE) || !allows(state.getBlock()) || !lucky(aimedBlock())) {
             return delta;
         }
-        return progress + delta >= BreakTime.SERVER_ACCEPTS ? 1 : delta;
+        // The server may have counted a tick less. A stop it turns down saves nothing.
+        return progress >= BreakTime.SERVER_ACCEPTS ? 1 : delta;
     }
 
     public boolean instamines(BlockState state, BlockPos pos) {

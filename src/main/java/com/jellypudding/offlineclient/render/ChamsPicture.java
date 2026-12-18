@@ -3,13 +3,15 @@ package com.jellypudding.offlineclient.render;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.util.BoundedMap;
 import com.jellypudding.offlineclient.util.ChatUtil;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 import java.util.Map;
@@ -30,6 +32,8 @@ public final class ChamsPicture {
     private static final Map<Key, RenderType> TYPES = new BoundedMap<>(MOST_TYPES, true);
 
     private static Identifier picture = BUILT_IN;
+    // The game frees no texture it was handed.
+    private static TextureResources own;
     private static boolean warned;
 
     private ChamsPicture() {
@@ -37,7 +41,7 @@ public final class ChamsPicture {
 
     // Null when the picture shader cannot be made and the model keeps its own fill.
     public static RenderType renderType(Identifier texture, boolean throughWalls) {
-        if (ShaderPipelines.compiled(pipeline(throughWalls)) == null) {
+        if (ShaderPipelines.compiled(pipeline(throughWalls), RenderPassLayouts.COLOR_DEPTH.subpass(0)) == null) {
             if (!warned) {
                 warned = true;
                 ChatUtil.error("The Chams picture could not be drawn. Models keep their own skin until the game restarts.");
@@ -53,17 +57,26 @@ public final class ChamsPicture {
         if (pixels == null) {
             if (picture == OWN) {
                 OfflineClient.MC.getTextureManager().release(OWN);
+                own.close();
+                own = null;
                 picture = BUILT_IN;
             }
             return;
         }
-        OfflineClient.MC.getTextureManager().register(OWN, new DynamicTexture(() -> "OfflineClient Chams picture", pixels));
+        TextureResources old = own;
+        try (pixels) {
+            own = TextureResources.from2dImage(() -> "OfflineClient Chams picture", pixels);
+        }
+        OfflineClient.MC.getTextureManager().registerProvider(OWN, new ExternalTextureProvider(own));
+        if (old != null) {
+            old.close();
+        }
         picture = OWN;
     }
 
     // The model texture cuts out the shape and gives the outline pass the model.
     private static RenderType create(Key key) {
-        RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipeline(key.throughWalls()))
+        RenderSetup.RenderSetupBuilder setup = RenderSetup.nonOitBuilder(pipeline(key.throughWalls()))
             .withTexture("Sampler0", key.texture())
             .withTexture(ShaderPipelines.PICTURE_SAMPLER, key.picture(),
                 () -> RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR))

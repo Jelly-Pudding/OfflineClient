@@ -3,9 +3,9 @@ package com.jellypudding.offlineclient.render;
 import com.jellypudding.offlineclient.util.ChatUtil;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -53,7 +53,7 @@ public final class BookPreview implements ClientTooltipComponent {
     @Override
     public void extractImage(Font font, int x, int y, int tooltipWidth, int tooltipHeight,
                              GuiGraphicsExtractor context) {
-        context.blit(RenderPipelines.GUI_TEXTURED, BookViewScreen.BOOK_LOCATION, x - 10, y,
+        context.blit(GuiPipeline.TEXTURED, BookViewScreen.BOOK_LOCATION, x - 10, y,
             0, 0, SIZE, SIZE, TEXTURE_SPAN, TEXTURE_SPAN);
         Matrix3x2fStack pose = context.pose();
         pose.pushMatrix();

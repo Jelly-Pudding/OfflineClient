@@ -215,7 +215,7 @@ public final class LavaReach {
             return false;
         }
         if (state.getBlock() instanceof LiquidBlockContainer container) {
-            return container.canPlaceLiquid(null, MC.level, pos, state, Fluids.LAVA);
+            return container.canPlaceLiquid(null, MC.level, pos, state, Fluids.LAVA.defaultFluidState());
         }
         return state.is(BlockTags.WASHED_AWAY_BY_FLUIDS);
     }

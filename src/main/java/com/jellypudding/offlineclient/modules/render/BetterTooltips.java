@@ -57,6 +57,7 @@ import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.material.Fluids;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,7 +68,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-// AbstractContainerScreenMixin hands over the stack of a hovered slot and GuiGraphicsExtractorMixin
+// SlotWidgetMixin hands over the stack of a hovered slot and GuiGraphicsExtractorMixin
 // any stack a tooltip is set from. GuiGraphicsExtractorMixin then asks for the extra rows. The
 // container and tooltip display mixins ask what to hide.
 public final class BetterTooltips extends Module {
@@ -235,7 +236,7 @@ public final class BetterTooltips extends Module {
     }
 
     // The hovered stack is used up.
-    public List<ClientTooltipComponent> decorate(List<ClientTooltipComponent> rows) {
+    public List<ClientTooltipComponent> decorate(List<ClientTooltipComponent> rows, int titleRows) {
         ItemStack stack = hovered;
         hovered = ItemStack.EMPTY;
         if (!isEnabled() || stack.isEmpty() || concealed()) {
@@ -245,7 +246,7 @@ public final class BetterTooltips extends Module {
         // An empty tooltip is one the item hides. It only gets the preview or the hint.
         boolean hidden = rows.isEmpty();
         if (!hidden) {
-            int at = Math.min(1, out.size());
+            int at = Math.min(Math.max(1, titleRows), out.size());
             for (Component line : startLines(stack)) {
                 out.add(at++, text(line));
             }
@@ -503,7 +504,7 @@ public final class BetterTooltips extends Module {
             bucketable.loadFromBucketTag(data.copyTag());
         }
         // A fish that thinks it is on land flops about.
-        living.wasTouchingWater = true;
+        living.fluidInteraction.getOrCreateTrackerFor(Fluids.WATER.builtInRegistryHolder()).height = 1;
         return new EntityPreview(living);
     }
 

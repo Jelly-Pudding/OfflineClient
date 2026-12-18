@@ -60,7 +60,8 @@ public final class PaperServer {
     }
 
     private static final String WORLD_DEFAULTS = "config/paper-world-defaults.yml";
-    private static final Pattern ANTI_XRAY = Pattern.compile("(anti-xray:\\s*\\n\\s*enabled: )(true|false)");
+    // Paper writes a comment above each setting.
+    private static final Pattern ANTI_XRAY = Pattern.compile("(anti-xray:(?:\\s*#.*)*\\s*enabled: )(true|false)");
 
     public static boolean has(String plugin) {
         return !jars(plugin).isEmpty();

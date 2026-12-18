@@ -13,6 +13,7 @@ import com.jellypudding.offlineclient.modules.movement.EdgeGuard;
 import com.jellypudding.offlineclient.modules.movement.Flight;
 import com.jellypudding.offlineclient.modules.movement.HighJump;
 import com.jellypudding.offlineclient.modules.movement.HoleSnap;
+import com.jellypudding.offlineclient.modules.movement.Jesus;
 import com.jellypudding.offlineclient.modules.movement.LongJump;
 import com.jellypudding.offlineclient.modules.movement.NoClip;
 import com.jellypudding.offlineclient.modules.movement.NoKnockback;
@@ -90,6 +91,14 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer implements I
             ordinal = 0))
     private void onTick(CallbackInfo ci) {
         OfflineClient.INSTANCE.getEventBus().post(TickEvent.INSTANCE);
+    }
+
+    @Inject(method = "aiStep()V", at = @At("HEAD"))
+    private void onAiStep(CallbackInfo ci) {
+        Jesus jesus = Modules.active(Jesus.class);
+        if (jesus != null) {
+            jesus.swimUp();
+        }
     }
 
     // Before the branch that skips the position packet for a passenger. Posting

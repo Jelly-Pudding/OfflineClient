@@ -11,7 +11,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,12 +20,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class LevelRendererMixin {
 
     @Inject(
-        method = "render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V",
+        method = "render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V",
         at = @At("RETURN"))
     private void onRender(GraphicsResourceAllocator allocator, boolean renderBlockOutline,
                           CameraRenderState cameraState, GpuBufferSlice gpuBufferSlice,
-                          Vector4f vector4f, boolean shouldRenderSky, boolean flag,
-                          CallbackInfo ci) {
+                          boolean flag, CallbackInfo ci) {
         PoseStack poseStack = new PoseStack();
         poseStack.mulPose(cameraState.viewRotationMatrix);
         float partialTicks = OfflineClient.MC.getDeltaTracker().getGameTimeDeltaPartialTick(false);

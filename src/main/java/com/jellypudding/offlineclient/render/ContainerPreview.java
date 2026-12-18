@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -42,7 +43,7 @@ public final class ContainerPreview implements ClientTooltipComponent {
         if (!(Block.byItem(stack.getItem()) instanceof ShulkerBoxBlock box) || box.getColor() == null) {
             return BACKGROUND;
         }
-        int dye = box.getColor().getTextureDiffuseColor();
+        int dye = CommonColors.TEXTURE_TINT_COLORS.pick(box.getColor());
         int shaded = ColorUtil.lerp(0xFF000000, dye | 0xFF000000, TINT_SHADE);
         return ColorUtil.withAlpha(shaded, BACKGROUND >>> 24);
     }

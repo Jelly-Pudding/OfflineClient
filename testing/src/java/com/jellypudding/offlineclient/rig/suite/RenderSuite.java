@@ -95,6 +95,9 @@ public final class RenderSuite implements Suite {
     private static final String CALF = "{NoAI:1b,PersistenceRequired:1b,Age:-24000}";
     private static final String TIMES = "\u00d7";
     private static final int VIEW_TICKS = 4;
+    private static final String FAINT = "40";
+    // The ground alone fills far more of the picture than this.
+    private static final double GROUND = 0.1;
 
     private record Sight(String module, Consumer<Rig> arrange, String... settings) {
     }
@@ -177,6 +180,7 @@ public final class RenderSuite implements Suite {
         plays.put("NoHurtCam keeps the view level when you are hurt", this::noHurtCam);
         plays.put("DamageNumbers draws a number over a mob that is hurt", this::damageNumbers);
         plays.put("Marker draws the box you add with its key", this::marker);
+        plays.put("XRay draws the blocks it hides faintly once it has an opacity", this::faintBlocks);
         plays.put("A player Nametags tags is named once", this::oneName);
         plays.put("SteadyFrames draws fewer chunks whilst frames are slow and all of them again after",
             this::steadyFrames);
@@ -695,6 +699,35 @@ public final class RenderSuite implements Suite {
             double shown = Pictures.changed(on, off, again);
             rig.note(String.format(Locale.ROOT, "%.3f%% of the picture was the marker", shown * PER_CENT));
             rig.expect(shown >= LEAST, "No marker was drawn where the key was pressed");
+        } finally {
+            hideInterface(rig, false);
+        }
+    }
+
+    // The ground goes when XRay comes on and comes back faint once the opacity is raised.
+    private void faintBlocks(Rig rig) {
+        scene(rig);
+        hideInterface(rig, true);
+        try {
+            rig.ticks(STILL_TICKS);
+            Path plain = rig.frames().shot("XRay plain");
+            rig.ticks(STILL_GAP);
+            Path plainStill = rig.frames().shot("XRay plain still");
+            rig.client().enable("XRay");
+            rig.ticks(SHOWN_TICKS);
+            Path gone = rig.frames().shot("XRay gone");
+            rig.ticks(STILL_GAP);
+            Path goneStill = rig.frames().shot("XRay gone still");
+            rig.client().set("XRay", "Opacity", FAINT);
+            rig.ticks(SHOWN_TICKS);
+            Path faint = rig.frames().shot("XRay faint");
+            double back = Pictures.changed(gone, faint, goneStill);
+            double thinned = Pictures.changed(plain, faint, plainStill);
+            rig.note(String.format(Locale.ROOT, "%.3f%% of the picture came back at an opacity of %s and %.3f%% of it"
+                + " differs from the picture without XRay", back * PER_CENT, FAINT, thinned * PER_CENT));
+            rig.expect(back >= GROUND, "XRay drew nothing of the blocks it hides at an opacity of " + FAINT);
+            rig.expect(thinned >= GROUND, "XRay drew the blocks it hides as solid as ever at an opacity of "
+                + FAINT);
         } finally {
             hideInterface(rig, false);
         }

@@ -169,7 +169,7 @@ public final class SecretChat extends Module {
         }
         MutableComponent rebuilt = Component.empty();
         boolean[] opened = new boolean[1];
-        message.visit((style, part) -> {
+        message.visitUnbounded((style, part) -> {
             Matcher matcher = SEALED.matcher(part);
             int from = 0;
             while (matcher.find()) {

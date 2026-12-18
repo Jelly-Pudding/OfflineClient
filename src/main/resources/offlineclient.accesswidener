@@ -6,10 +6,6 @@ accessible field net/minecraft/client/multiplayer/MultiPlayerGameMode destroyDel
 accessible field net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl isTransferring Z
 accessible field net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
 accessible field net/minecraft/client/KeyMapping key Lcom/mojang/blaze3d/platform/InputConstants$Key;
-accessible method net/minecraft/client/renderer/RenderPipelines register (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
-accessible field net/minecraft/client/renderer/RenderPipelines LINES_SNIPPET Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Snippet;
-accessible field net/minecraft/client/renderer/RenderPipelines DEBUG_FILLED_SNIPPET Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Snippet;
-accessible field net/minecraft/client/renderer/RenderPipelines ENTITY_SNIPPET Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Snippet;
 accessible method net/minecraft/client/renderer/rendertype/RenderType create (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)Lnet/minecraft/client/renderer/rendertype/RenderType;
 accessible field net/minecraft/world/entity/projectile/FishingHook biting Z
 accessible field net/minecraft/network/protocol/game/ClientboundEntityEventPacket entityId I
@@ -21,7 +17,10 @@ accessible field net/minecraft/world/entity/LivingEntity DATA_EFFECT_PARTICLES L
 accessible method net/minecraft/world/entity/projectile/FishingHook calculateOpenWater (Lnet/minecraft/core/BlockPos;)Z
 accessible method net/minecraft/world/entity/animal/feline/Ocelot isTrusting ()Z
 accessible field net/minecraft/world/item/MobBucketItem type Lnet/minecraft/world/entity/EntityType;
-accessible field net/minecraft/world/entity/Entity wasTouchingWater Z
+accessible field net/minecraft/world/entity/Entity fluidInteraction Lnet/minecraft/world/entity/EntityFluidInteraction;
+accessible class net/minecraft/world/entity/EntityFluidInteraction$Tracker
+accessible method net/minecraft/world/entity/EntityFluidInteraction getOrCreateTrackerFor (Lnet/minecraft/core/Holder;)Lnet/minecraft/world/entity/EntityFluidInteraction$Tracker;
+accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker height D
 accessible method net/minecraft/world/entity/projectile/arrow/AbstractArrow isInGround ()Z
 accessible field net/minecraft/world/inventory/AbstractContainerMenu menuType Lnet/minecraft/world/inventory/MenuType;
 accessible class net/minecraft/client/gui/screens/inventory/BeaconScreen$BeaconPowerButton
@@ -47,7 +46,7 @@ accessible class net/minecraft/world/waypoints/TrackedWaypoint$ChunkWaypoint
 accessible field net/minecraft/world/waypoints/TrackedWaypoint$ChunkWaypoint chunkPos Lnet/minecraft/world/level/ChunkPos;
 accessible class net/minecraft/world/waypoints/TrackedWaypoint$Vec3iWaypoint
 accessible field net/minecraft/world/waypoints/TrackedWaypoint$Vec3iWaypoint vector Lnet/minecraft/core/Vec3i;
-accessible method net/minecraft/client/gui/Hud extractHotbarAndDecorations (Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V
+accessible method net/minecraft/client/gui/Hud extractHotbarAndDecorations (Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V
 accessible field net/minecraft/client/multiplayer/ClientPacketListener serverChunkRadius I
 accessible field net/minecraft/world/level/block/entity/SignBlockEntity allowOpFeatures Z
 accessible method net/minecraft/world/level/block/TrapDoorBlock getType ()Lnet/minecraft/world/level/block/state/properties/BlockSetType;
@@ -73,3 +72,7 @@ accessible method net/minecraft/world/attribute/EnvironmentAttributeSystem$Value
 accessible field net/minecraft/world/attribute/EnvironmentAttributeSystem$ValueSampler layers Ljava/util/List;
 accessible field net/minecraft/world/timeline/AttributeTrackSampler cachedTickId I
 accessible field net/minecraft/world/timeline/AttributeTrackSampler cachedArgument Ljava/lang/Object;
+accessible field net/minecraft/client/MouseHandler xpos D
+accessible field net/minecraft/client/MouseHandler ypos D
+accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
+accessible field net/minecraft/commands/CommandBox dispatcher Lcom/mojang/brigadier/CommandDispatcher;

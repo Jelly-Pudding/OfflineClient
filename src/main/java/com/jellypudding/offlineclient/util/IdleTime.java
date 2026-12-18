@@ -33,9 +33,9 @@ public final class IdleTime {
     @Subscribe
     private void onClientTick(ClientTickEvent event) {
         MouseHandler mouse = OfflineClient.MC.mouseHandler;
-        if (mouse.xpos() != mouseX || mouse.ypos() != mouseY) {
-            mouseX = mouse.xpos();
-            mouseY = mouse.ypos();
+        if (mouse.xpos != mouseX || mouse.ypos != mouseY) {
+            mouseX = mouse.xpos;
+            mouseY = mouse.ypos;
             touchedAt = Util.getMillis();
         }
     }

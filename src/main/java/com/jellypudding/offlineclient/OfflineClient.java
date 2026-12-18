@@ -42,7 +42,7 @@ public enum OfflineClient {
     INSTANCE;
 
     public static final String NAME = "OfflineClient";
-    public static final String VERSION = "0.21.0";
+    public static final String VERSION = "0.22.0";
     public static final String SERVER_NAME = "minecraftoffline.net";
 
     // Read again in init. A class that loads before the game is built would keep a null.

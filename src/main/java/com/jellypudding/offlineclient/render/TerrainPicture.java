@@ -2,8 +2,9 @@ package com.jellypudding.offlineclient.render;
 
 import com.jellypudding.offlineclient.util.TerrainLayer;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.MapColor;
@@ -24,7 +25,8 @@ public final class TerrainPicture implements AutoCloseable {
     private static final int PACKED_COLOURS = 256;
     private static final int[] PALETTE = palette();
 
-    private DynamicTexture texture;
+    private TextureResources texture;
+    private NativeImage pixels;
     private int textureWidth;
     private int textureHeight;
     private int left;
@@ -68,7 +70,7 @@ public final class TerrainPicture implements AutoCloseable {
         pose.translate((float) ((left * step - view.centreX()) / zoom), (float) ((top * step - view.centreZ()) / zoom));
         float scale = (float) (step / zoom);
         pose.scale(scale, scale);
-        context.blit(texture.getTextureView(), texture.getSampler(), 0, 0, across, down,
+        context.blit(texture.textureView(), texture.sampler(), 0, 0, across, down,
             0, across / (float) textureWidth, 0, down / (float) textureHeight);
         pose.popMatrix();
         context.disableScissor();
@@ -76,7 +78,6 @@ public final class TerrainPicture implements AutoCloseable {
 
     private void paint(TerrainLayer layer, ChunkTints tints, double step, int left, int top, int across, int down) {
         fit(across, down);
-        NativeImage pixels = texture.getPixels();
         boolean coarse = step >= COARSE;
         boolean tinted = tints != null && !tints.isEmpty();
         for (int row = 0; row < down; row++) {
@@ -90,7 +91,7 @@ public final class TerrainPicture implements AutoCloseable {
                 pixels.setPixel(column, row, colour);
             }
         }
-        texture.upload();
+        pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
         this.layer = layer;
         this.tints = tints;
         this.step = step;
@@ -112,7 +113,8 @@ public final class TerrainPicture implements AutoCloseable {
         close();
         textureWidth = width;
         textureHeight = height;
-        texture = new DynamicTexture(() -> "OfflineClient map", width, height, true);
+        pixels = new NativeImage(width, height, true);
+        texture = TextureResources.from2dImage(() -> "OfflineClient map", pixels);
     }
 
     private static int roundUp(int texels) {
@@ -124,6 +126,8 @@ public final class TerrainPicture implements AutoCloseable {
         if (texture != null) {
             texture.close();
             texture = null;
+            pixels.close();
+            pixels = null;
         }
     }
 

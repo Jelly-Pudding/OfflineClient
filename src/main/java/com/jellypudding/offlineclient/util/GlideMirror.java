@@ -9,7 +9,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -20,6 +20,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -72,7 +73,7 @@ public final class GlideMirror {
     // A velocity the server sent for the player. It is the copy's own. Set on the netty thread.
     private final AtomicReference<Vec3> told = new AtomicReference<>();
     // What explosions have pushed the copy by since the last tick. A blast that does no
-    // damage sends its push with the blast alone. Set on the netty thread.
+    // damage sends its push and no velocity. Set on the netty thread.
     private final AtomicReference<Vec3> blasts = new AtomicReference<>(Vec3.ZERO);
     private boolean grounded;
     // True whilst the server holds a look some module sent it in place of the camera's.
@@ -287,7 +288,7 @@ public final class GlideMirror {
         // a sprint at the most. A riptide thrown under water is not spent by the time the player
         // is out of it.
         if (player.isInLiquid()) {
-            return velocity.multiply(LivingEntity.SPRINTING_WATER_DRAG, LivingEntity.WATER_DRAG,
+            return velocity.multiply(LivingEntity.SPRINTING_WATER_DRAG, Fluids.WATER.getDrag(),
                 LivingEntity.SPRINTING_WATER_DRAG);
         }
         Vec3 kept = new Step(velocity.horizontalDistance(), velocity).after(player, player.getBoundingBox());
@@ -307,8 +308,8 @@ public final class GlideMirror {
             tell(Vec3.ZERO);
         } else if (packet instanceof ClientboundSetEntityMotionPacket motion && OwnId.is(motion.id())) {
             tell(motion.movement());
-        } else if (packet instanceof ClientboundExplodePacket blast) {
-            blast.playerKnockback().ifPresent(push -> blasts.accumulateAndGet(push, Vec3::add));
+        } else if (packet instanceof ClientboundAddEntityMotionPacket blast && OwnId.is(blast.id())) {
+            blasts.accumulateAndGet(blast.impulse(), Vec3::add);
         }
     }
 

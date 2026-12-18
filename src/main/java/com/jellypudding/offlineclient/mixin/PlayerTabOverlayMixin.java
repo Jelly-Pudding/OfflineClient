@@ -50,7 +50,7 @@ public class PlayerTabOverlayMixin {
 
     // The room each row keeps for the ping icon.
     @ModifyConstant(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
+        method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
         constant = @Constant(intValue = 13))
     private int onPingRoom(int original) {
         BetterTab tab = Modules.get(BetterTab.class);
@@ -59,7 +59,7 @@ public class PlayerTabOverlayMixin {
 
     // The one read of online mode decides both the heads and the room each row keeps for them.
     @ModifyExpressionValue(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
+        method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;onlineMode()Z"))
     private boolean onOnlineMode(boolean original) {
         BetterTab tab = Modules.get(BetterTab.class);
@@ -68,7 +68,7 @@ public class PlayerTabOverlayMixin {
 
     // Vanilla wraps to a new column after twenty rows.
     @ModifyConstant(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
+        method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
         constant = @Constant(intValue = 20))
     private int onColumnHeight(int original) {
         BetterTab tab = Modules.get(BetterTab.class);

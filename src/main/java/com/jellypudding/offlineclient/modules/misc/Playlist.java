@@ -23,7 +23,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -62,12 +61,12 @@ public final class Playlist extends Module {
         }
 
         @Override
-        public WeighedSoundEvents getOrResolve(SoundManager manager) {
-            WeighedSoundEvents events = super.getOrResolve(manager);
-            if (events != null) {
+        public boolean resolveAndSelectSound(SoundManager manager) {
+            boolean resolved = super.resolveAndSelectSound(manager);
+            if (resolved) {
                 sound = track.sound();
             }
-            return events;
+            return resolved;
         }
     }
 
@@ -196,7 +195,7 @@ public final class Playlist extends Module {
     // own fade stops with the rest of its music whilst this is on.
     private void fade(SoundManager manager) {
         float wanted = mc.getMusicVolume();
-        float next = gain == UNSET ? wanted : gain + Mth.clamp(wanted - gain, -FADE_STEP, FADE_STEP);
+        float next = gain == UNSET ? wanted : gain + Math.clamp(wanted - gain, -FADE_STEP, FADE_STEP);
         if (next != gain) {
             gain = next;
             manager.updateCategoryVolume(SoundSource.MUSIC, gain);

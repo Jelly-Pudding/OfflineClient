@@ -197,7 +197,7 @@ public final class OreSight extends Module {
     private static List<Spot> replay(OreSimulation simulation, OreVeins veins, ChunkWindow window,
                                      int chunkX, int chunkZ) {
         List<Spot> spots = new ArrayList<>();
-        OreGround ground = new OreGround(window::get, window::noiseBiome, simulation.table(), veins);
+        OreGround ground = new OreGround(window::get, window::biome, simulation.table(), veins);
         simulation.run(chunkX, chunkZ, ground, (ore, x, y, z) -> {
             if (ore.kind() != null) {
                 spots.add(new Spot(x, y, z, ore.kind()));

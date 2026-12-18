@@ -16,7 +16,7 @@ import net.minecraft.world.item.GameMasterBlockItem;
 import net.minecraft.world.item.HangingSignItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.PlaceOnWaterBlockItem;
+import net.minecraft.world.item.PlaceOnFluidBlockItem;
 import net.minecraft.world.item.ScaffoldingBlockItem;
 import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -429,7 +429,7 @@ public final class StatePlacer {
     private static BlockState placementState(BlockItem item, BlockPlaceContext context, Player player) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        if (item instanceof PlaceOnWaterBlockItem
+        if (item instanceof PlaceOnFluidBlockItem
             || item instanceof GameMasterBlockItem && !player.canUseGameMasterBlocks()) {
             return null;
         }

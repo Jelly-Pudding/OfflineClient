@@ -3,8 +3,8 @@ package com.jellypudding.offlineclient.worldgen;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -34,10 +34,10 @@ public final class SeedWorld {
         this.registries = registries;
         this.generator = stem.generator();
         this.settings = ((NoiseBasedChunkGenerator) generator).generatorSettings().value();
-        this.random = RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, settings);
-        this.structures = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
         DimensionType type = stem.type().value();
         this.height = LevelHeightAccessor.create(type.minY(), type.height());
+        this.random = RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), seed, generator, height);
+        this.structures = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
         this.seed = seed;
     }
 
@@ -71,7 +71,7 @@ public final class SeedWorld {
     }
 
     // A reader keeps what it sampled last and belongs to the thread that asked for it.
-    public BiomeResolver biomes() {
+    public NoiseBiomeResolver biomes() {
         return generator.getBiomeSource().createCachingResolver(random);
     }
 

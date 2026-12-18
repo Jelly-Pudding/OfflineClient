@@ -172,8 +172,17 @@ public final class RotationManager {
 
     public static void turnCamera(Vec3 point, float step) {
         LocalPlayer player = MC.player;
-        player.setYRot(Mth.approachDegrees(player.getYRot(), yawTo(point), step));
-        player.setXRot(clampPitch(Mth.approach(player.getXRot(), pitchTo(point), step)));
+        player.setYRot(approachDegrees(player.getYRot(), yawTo(point), step));
+        player.setXRot(clampPitch(approach(player.getXRot(), pitchTo(point), step)));
+    }
+
+    // Mth.approach throws on a turn from -0 to 0.
+    private static float approach(float from, float to, float step) {
+        return from < to ? Math.min(from + step, to) : Math.max(from - step, to);
+    }
+
+    private static float approachDegrees(float from, float to, float step) {
+        return approach(from, from + Mth.degreesDifference(from, to), step);
     }
 
     // Turns the view within a frame the way the mouse does. The frame being drawn shows the
@@ -213,8 +222,8 @@ public final class RotationManager {
         Angle from = held;
         float fromYaw = holding ? from.yaw() : MC.player.getYRot();
         float fromPitch = holding ? from.pitch() : MC.player.getXRot();
-        projectedYaw = Mth.wrapDegrees(Mth.approachDegrees(fromYaw, yaw, step));
-        projectedPitch = clampPitch(Mth.approach(fromPitch, pitch, step));
+        projectedYaw = Mth.wrapDegrees(approachDegrees(fromYaw, yaw, step));
+        projectedPitch = clampPitch(approach(fromPitch, pitch, step));
         projected = true;
     }
 

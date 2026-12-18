@@ -35,9 +35,8 @@ public abstract class ConnectScreenMixin {
         NameStore.get().clearChecked();
     }
 
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V", at = @At("TAIL"))
-    private void onExtractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta,
-                                      CallbackInfo ci) {
+    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("TAIL"))
+    private void onExtractRenderState(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         AutoReconnect module = Modules.get(AutoReconnect.class);
         if (module != null && module.showsConnectLog()) {
             Screen screen = (Screen) (Object) this;

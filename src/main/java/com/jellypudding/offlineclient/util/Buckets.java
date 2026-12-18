@@ -117,7 +117,7 @@ public final class Buckets {
     private static boolean holdsWater(BlockPos pos) {
         BlockState state = BlockUtil.state(pos);
         return state.getBlock() instanceof LiquidBlockContainer container
-            && container.canPlaceLiquid(MC.player, MC.level, pos, state, Fluids.WATER);
+            && container.canPlaceLiquid(MC.player, MC.level, pos, state, Fluids.WATER.defaultFluidState());
     }
 
     private static List<Vec3> facePoints(BlockPos pos, Direction face) {

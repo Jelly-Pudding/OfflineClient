@@ -28,6 +28,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -225,5 +226,18 @@ public abstract class ClientPacketListenerMixin {
         LocalPlayer player = OfflineClient.MC.player;
         boolean own = player != null && player.getEntityData() == data;
         original.call(data, own ? ServerSneak.keepStance(player, sent) : sent);
+    }
+
+    // A blast push is no knockback and LocalPlayerMixin would post it as one.
+    @WrapOperation(
+        method = "handleAddEntityMotion(Lnet/minecraft/network/protocol/game/ClientboundAddEntityMotionPacket;)V",
+        at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;lerpMotion(Lnet/minecraft/world/phys/Vec3;)V"))
+    private void wrapBlastPush(Entity entity, Vec3 movement, Operation<Void> original) {
+        if (entity instanceof LocalPlayer) {
+            entity.setDeltaMovement(movement);
+        } else {
+            original.call(entity, movement);
+        }
     }
 }

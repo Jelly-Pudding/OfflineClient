@@ -1,7 +1,6 @@
 package com.jellypudding.offlineclient.util;
 
 import com.jellypudding.offlineclient.setting.EnumSetting;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -17,8 +16,8 @@ public enum AimPoint {
         Vec3 middle = box.getCenter();
         double inset = box.getYsize() * INSET;
         return switch (this) {
-            case AUTO -> new Vec3(Mth.clamp(eyes.x, box.minX, box.maxX), Mth.clamp(eyes.y, box.minY, box.maxY),
-                Mth.clamp(eyes.z, box.minZ, box.maxZ));
+            case AUTO -> new Vec3(Math.clamp(eyes.x, box.minX, box.maxX), Math.clamp(eyes.y, box.minY, box.maxY),
+                Math.clamp(eyes.z, box.minZ, box.maxZ));
             case HEAD -> new Vec3(middle.x, box.maxY - inset, middle.z);
             case CENTRE -> middle;
             case FEET -> new Vec3(middle.x, box.minY + inset, middle.z);

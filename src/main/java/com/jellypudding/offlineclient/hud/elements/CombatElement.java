@@ -22,9 +22,9 @@ import com.jellypudding.offlineclient.util.ServerInfo;
 import com.jellypudding.offlineclient.util.Totems;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.ItemTags;
@@ -227,7 +227,7 @@ public final class CombatElement extends HudElement {
         }
         int iconTop = effectsTop(font, shown);
         for (int i = 0; i < shown.effects().size(); i++) {
-            context.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(shown.effects().get(i)),
+            context.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(shown.effects().get(i)),
                 left + i * (font.lineHeight + GAP), iconTop, font.lineHeight, font.lineHeight);
         }
         int top = gearTop(font, shown);

@@ -7,17 +7,17 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // XRay hooks for water and lava plus the Ambience lava tint.
@@ -66,21 +66,20 @@ public abstract class FluidRendererMixin {
         return xray.isVisible(neighborState.getBlock());
     }
 
-    @ModifyArg(
-        method = "vertex(Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFIFFI)V",
+    // The shade of a face is no longer part of its colour. Painted lava takes none.
+    @WrapOperation(
+        method = "addFace",
         at = @At(value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/vertex/VertexConsumer;addVertex(FFFIFFIIFFF)V"),
-        index = 3)
-    private int onVertexColor(int color) {
+            target = "Lnet/minecraft/client/renderer/block/FluidRenderer$Output;put(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;FFFLnet/minecraft/client/resources/model/geometry/BakedQuad;III)V"))
+    private void onFaceColor(FluidRenderer.Output output, ChunkSectionLayer layer, float x, float y, float z,
+                             BakedQuad quad, int color, int brightness, int lightCoords, Operation<Void> original) {
         if (OFFLINECLIENT_LAVA.get()) {
             Ambience ambience = Modules.get(Ambience.class);
             if (ambience != null) {
                 color = ambience.lavaColor();
+                brightness = 255;
             }
         }
-        if (!XRay.meshingTranslucent()) {
-            return color;
-        }
-        return ARGB.color(XRay.meshAlpha(), ARGB.red(color), ARGB.green(color), ARGB.blue(color));
+        original.call(output, layer, x, y, z, quad, color, brightness, lightCoords);
     }
 }

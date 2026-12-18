@@ -37,12 +37,11 @@ abstract class ScaledScreen extends Screen implements ClientScreen {
     }
 
     @Override
-    public final void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY,
-                                         float partialTicks) {
+    public final void extractRenderState(GuiGraphicsExtractor context) {
         latched.refresh();
         context.pose().pushMatrix();
         context.pose().scale(latched.get(), latched.get());
-        renderScaled(context, toView(mouseX), toView(mouseY), partialTicks);
+        renderScaled(context, toView(context.mouseX()), toView(context.mouseY()), context.partialTicks());
         context.pose().popMatrix();
     }
 

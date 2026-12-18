@@ -10,10 +10,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -21,17 +20,21 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // A server hands out skins in the textures property of each profile in the tab list. An offline
 // server only fills it in through a skin plugin and without one everyone wears a default skin.
-// A downloaded skin keeps its pixels in memory. A default one is read from the resource packs.
+// A downloaded skin has its pixels kept as it arrives. A default one is read from the resource packs.
 public final class SaveSkinCommand extends Command {
 
     private static final String FOLDER = "skins";
     private static final String PNG = ".png";
     private static final String CAPE = "_cape";
+    // The game frees the pixels of a downloaded skin once they are uploaded.
+    private static final Map<Identifier, NativeImage> DOWNLOADED = new HashMap<>();
 
     public SaveSkinCommand() {
         super("saveskin", "Saves the skin of a player in the tab list to a picture file.",
@@ -83,15 +86,26 @@ public final class SaveSkinCommand extends Command {
         }
     }
 
+    // Called by SkinTextureDownloaderMixin off the client thread.
+    public static void keep(Identifier texture, NativeImage pixels) {
+        synchronized (DOWNLOADED) {
+            NativeImage old = DOWNLOADED.put(texture, pixels.mappedCopy(pixel -> pixel));
+            if (old != null) {
+                old.close();
+            }
+        }
+    }
+
     private static boolean save(ClientAsset.Texture texture, Path file) {
         if (texture instanceof ClientAsset.DownloadedTexture) {
-            AbstractTexture loaded = OfflineClient.MC.getTextureManager().getTexture(texture.texturePath());
-            NativeImage pixels = loaded instanceof DynamicTexture dynamic ? dynamic.getPixels() : null;
-            if (pixels == null || pixels.isClosed()) {
-                OfflineClient.LOG.warn("The texture {} holds no pixels", texture.texturePath());
-                return false;
+            synchronized (DOWNLOADED) {
+                NativeImage pixels = DOWNLOADED.get(texture.texturePath());
+                if (pixels == null) {
+                    OfflineClient.LOG.warn("The texture {} holds no pixels", texture.texturePath());
+                    return false;
+                }
+                return DataFiles.writeSafely(file, pixels::writeToFile);
             }
-            return DataFiles.writeSafely(file, pixels::writeToFile);
         }
         Optional<Resource> resource = OfflineClient.MC.getResourceManager().getResource(texture.texturePath());
         if (resource.isEmpty()) {

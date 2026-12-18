@@ -32,13 +32,20 @@ public final class WindLaunch {
     private final HotbarLoan loan = new HotbarLoan();
     private boolean jumpNext;
 
-    // Read by NoKnockback. The burst of a charge thrown here always lifts you. The sound
+    // Read by NoKnockback. The burst of a charge thrown here always lifts you. Its push comes
+    // ahead of the blast and says nothing of where it came from.
+    public static boolean awaitsBlast() {
+        return thrownAt != null && System.currentTimeMillis() < blastDueUntil;
+    }
+
+    // Told of every blast by NoKnockback. The burst of the charge ends the wait. The sound
     // tells it apart from a crystal or bed going off beside the same spot.
-    public static boolean ownBlast(ClientboundExplodePacket blast) {
+    public static void heard(ClientboundExplodePacket blast) {
         Vec3 spot = thrownAt;
-        return spot != null && System.currentTimeMillis() < blastDueUntil
-            && blast.explosionSound().is(SoundEvents.WIND_CHARGE_BURST.key())
-            && spot.distanceTo(blast.center()) <= BLAST_REACH;
+        if (spot != null && blast.explosionSound().filter(sound -> sound.is(SoundEvents.WIND_CHARGE_BURST)).isPresent()
+            && spot.distanceTo(blast.center()) <= BLAST_REACH) {
+            thrownAt = null;
+        }
     }
 
     public static boolean hasCharge(boolean wholeInventory) {

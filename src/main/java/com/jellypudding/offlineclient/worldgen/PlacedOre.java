@@ -6,15 +6,18 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.feature.AbstractOreFeature;
+import net.minecraft.world.level.levelgen.feature.OreFeature;
 import net.minecraft.world.level.levelgen.feature.ScatteredOreFeature;
 
 import java.util.function.Predicate;
 
 // One placed ore feature of the data pack. The feature index inside its decoration step
 // feeds the random seed the feature is placed with. Kind is null for a feature that only
-// shapes the ground for the ores after it.
+// shapes the ground for the ores after it. Shell is the blob of stone an ice cave ore lays
+// down first and null for every other ore.
 public record PlacedOre(String name, int step, int index, Attempts attempts, Height height,
-                        AbstractOreFeature feature, Predicate<ResourceKey<Biome>> biomes, OreKind kind) {
+                        AbstractOreFeature feature, Predicate<ResourceKey<Biome>> biomes, OreKind kind,
+                        OreFeature shell) {
 
     // The first placement modifier. It says how many spots the feature tries in a chunk.
     @FunctionalInterface

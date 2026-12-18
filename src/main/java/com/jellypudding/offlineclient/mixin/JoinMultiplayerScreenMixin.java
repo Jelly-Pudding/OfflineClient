@@ -70,8 +70,8 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         }
         boolean shown = !Conceal.hides(Conceal.Part.SCREENS);
         offlineclient$cleanUp.setX(width - WIDTH - INSET);
-        offlineclient$cleanUp.visible = shown;
-        offlineclient$lastServer.visible = shown && AutoReconnect.lastAddress() != null;
+        offlineclient$cleanUp.setVisible(shown);
+        offlineclient$lastServer.setVisible(shown && AutoReconnect.lastAddress() != null);
     }
 
     // The server list's own entry for the address where it has one. Its choice of server packs

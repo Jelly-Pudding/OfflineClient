@@ -13,9 +13,10 @@ import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.util.MovementUtil;
+import com.jellypudding.offlineclient.util.OwnId;
 import com.jellypudding.offlineclient.util.WholeMove;
 import net.minecraft.SharedConstants;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.concurrent.atomic.DoubleAccumulator;
@@ -138,8 +139,8 @@ public final class Speed extends Module {
 
     @Subscribe(priority = AFTER_SCALING)
     private void onPacketReceive(PacketReceiveEvent event) {
-        if (event.getPacket() instanceof ClientboundExplodePacket blast) {
-            blast.playerKnockback().ifPresent(blown -> pushed.accumulate(blown.horizontalDistance()));
+        if (event.getPacket() instanceof ClientboundAddEntityMotionPacket blast && OwnId.is(blast.id())) {
+            pushed.accumulate(blast.impulse().horizontalDistance());
         }
     }
 

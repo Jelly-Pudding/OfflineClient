@@ -45,7 +45,7 @@ public final class Teams {
         if (shown == null || name == null) {
             return PLAIN;
         }
-        return shown.visit((Style style, String text) -> text.contains(name) && style.getColor() != null
+        return shown.visitUnbounded((Style style, String text) -> text.contains(name) && style.getColor() != null
             ? Optional.of(style.getColor().getValue()) : Optional.<Integer>empty(), Style.EMPTY).orElse(PLAIN);
     }
 

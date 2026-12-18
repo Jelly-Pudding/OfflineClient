@@ -22,7 +22,6 @@ import com.jellypudding.offlineclient.util.LoadedChunks;
 import com.jellypudding.offlineclient.util.Modules;
 import com.jellypudding.offlineclient.util.MovementUtil;
 import net.minecraft.SharedConstants;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Input;
@@ -721,7 +720,7 @@ public final class ElytraFly extends Module {
 
         float wanted = diving ? DIVE_PITCH : CLIMB_PITCH;
         float step = diving ? pitchDownSpeed.getFloat() : pitchUpSpeed.getFloat();
-        forcedPitch = forcedPitch + Mth.clamp(wanted - forcedPitch, -step, step);
+        forcedPitch = forcedPitch + Math.clamp(wanted - forcedPitch, -step, step);
     }
 
     @Subscribe

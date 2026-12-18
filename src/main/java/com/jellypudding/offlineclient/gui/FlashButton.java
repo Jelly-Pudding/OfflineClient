@@ -39,13 +39,13 @@ public final class FlashButton extends Button.Plain {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
         if (flashUntil != 0 && System.currentTimeMillis() > flashUntil) {
             flashUntil = 0;
             setMessage(label);
             setTooltip(tip);
         }
-        super.extractContents(graphics, mouseX, mouseY, delta);
+        super.extractContents(graphics);
     }
 
     @Override

@@ -25,7 +25,7 @@ public class FogRendererMixin {
 
     @Inject(method = "setupFog", at = @At("RETURN"))
     private void onSetupFog(Camera camera, int renderDistance, DeltaTracker deltaTracker,
-                            float skyDarken, ClientLevel level,
+                            float skyDarken, ClientLevel level, boolean bossFog,
                             CallbackInfoReturnable<FogData> cir) {
         FogData data = cir.getReturnValue();
         // The fog bands and the colour the frame is cleared with both read this one colour.
@@ -38,7 +38,7 @@ public class FogRendererMixin {
             return;
         }
         // The blue underwater is mostly the short water fog. Pushing it away clears the tint.
-        boolean underwater = clearView.blocksWater() && camera.getFluidInCamera() == FogType.WATER;
+        boolean underwater = clearView.blocksWater() && camera.getFogType() == FogType.WATER;
         if (!clearView.blocksFog() && !underwater) {
             return;
         }

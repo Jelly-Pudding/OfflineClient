@@ -154,22 +154,20 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     // The chat draws no background of its own. The blur has to be asked for here.
-    @Inject(method = "extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+    @Inject(method = "extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At("HEAD"))
-    private void onExtractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY,
-                                     float partialTicks, CallbackInfo ci) {
+    private void onExtractBackground(GuiGraphicsExtractor context, CallbackInfo ci) {
         Blur blur = Modules.get(Blur.class);
         if (blur != null && blur.wants((Screen) (Object) this)) {
             blur.blurHere(context);
         }
     }
 
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At("TAIL"))
-    private void onRender(GuiGraphicsExtractor context, int mouseX, int mouseY,
-                          float partialTicks, CallbackInfo ci) {
+    private void onRender(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (offlineclient$scrollBarOn()) {
-            offlineclient$scrollBar.render(context, mouseX, mouseY);
+            offlineclient$scrollBar.render(context, context.mouseX(), context.mouseY());
         }
         List<String> options = offlineclient$options(input == null ? "" : input.getValue());
         if (options.isEmpty()) {

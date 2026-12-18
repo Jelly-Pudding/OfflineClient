@@ -17,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
@@ -191,6 +192,8 @@ public final class AntiCrash extends Module {
     private Packet<?> guard(Packet<?> packet) {
         return switch (packet) {
             case ClientboundExplodePacket blast when explosions.isOn() -> explosion(blast);
+            case ClientboundAddEntityMotionPacket push when explosions.isOn() && !sane(push.impulse()) ->
+                drop("Explosions", "Trimmed an explosion that would have crashed or frozen the game.");
             case ClientboundLevelParticlesPacket burst when particles.isOn() -> particles(burst);
             case ClientboundSetEntityMotionPacket motion when velocity.isOn() && !sane(motion.movement()) ->
                 drop(VELOCITY, TOO_FAST);
@@ -235,18 +238,16 @@ public final class AntiCrash extends Module {
         if (!inWorld(blast.center())) {
             return drop("Explosions", "Dropped an explosion outside the world.");
         }
-        Optional<Vec3> knockback = blast.playerKnockback().filter(AntiCrash::sane);
-        boolean wildPush = !knockback.equals(blast.playerKnockback());
         int blocks = Math.min(blast.blockCount(), MAX_BLAST_PARTICLES);
-        if (!wildPush && blocks == blast.blockCount()) {
+        if (blocks == blast.blockCount()) {
             return blast;
         }
         // The count of a real blast is brought down without a word.
-        if (wildPush || blast.blockCount() > MAX_REAL_BLAST) {
+        if (blast.blockCount() > MAX_REAL_BLAST) {
             report("Explosions", "Trimmed an explosion that would have crashed or frozen the game.");
         }
-        return new ClientboundExplodePacket(blast.center(), blast.radius(), blocks, knockback,
-            blast.explosionParticle(), blast.explosionSound(), blast.blockParticles(), blast.playSound());
+        return new ClientboundExplodePacket(blast.center(), blast.radius(), blocks,
+            blast.explosionParticle(), blast.explosionSound(), blast.blockParticles());
     }
 
     // A count of nought still spawns one particle. The tally stops at the budget and

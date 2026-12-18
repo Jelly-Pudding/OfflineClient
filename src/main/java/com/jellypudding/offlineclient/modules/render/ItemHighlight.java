@@ -35,7 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-// AbstractContainerScreenMixin paints the slot before the item goes on top.
+// SlotWidgetMixin paints the slot before the item goes on top.
 public final class ItemHighlight extends Module {
 
     // A screen never shows as many stacks. The answers drawn least of late go first.

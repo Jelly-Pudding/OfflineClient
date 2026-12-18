@@ -30,9 +30,9 @@ import com.jellypudding.offlineclient.util.Totems;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.effect.MobEffect;
@@ -329,7 +329,7 @@ public final class Nametags extends Module {
         context.fill(x - EFFECT_GAP, size, x + width + EFFECT_GAP, top + size + EFFECT_GAP, backgroundColor());
         context.guiRenderState.up();
         for (Holder<MobEffect> effect : seen) {
-            context.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(effect), x, top, size, size);
+            context.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(effect), x, top, size, size);
             x += size + EFFECT_GAP;
         }
         pose.popMatrix();

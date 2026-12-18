@@ -13,10 +13,9 @@ import com.jellypudding.offlineclient.modules.render.ItemHighlight;
 import com.jellypudding.offlineclient.util.Modules;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.contextualbar.ContextualBar;
 import net.minecraft.resources.Identifier;
@@ -35,9 +34,9 @@ public class HudMixin {
 
     // A blur still fading out after a screen closed goes under the HUD.
     @Inject(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At("HEAD"))
-    private void onExtractHud(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void onExtractHud(GuiGraphicsExtractor context, CallbackInfo ci) {
         Blur blur = Modules.get(Blur.class);
         if (blur != null && blur.fadingWithoutScreen()) {
             blur.blurHere(context);
@@ -47,9 +46,10 @@ public class HudMixin {
     // Other modules draw nothing here whilst the debug screen is open. The HUD draws only the
     // elements that stay and whatever else it shows waits for afterDebugText.
     @Inject(
-        method = "extractTabList(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
-        at = @At("HEAD"))
-    private void onRenderHud(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+        at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void onRenderHud(GuiGraphicsExtractor context, CallbackInfo ci) {
         // HUD covers draw at the end of the frame and stay. What they cover stays out of sight.
         if (Conceal.hides(Conceal.Part.OVERLAY)) {
             return;
@@ -61,7 +61,7 @@ public class HudMixin {
             }
             return;
         }
-        float tickDelta = tickCounter.getGameTimeDeltaPartialTick(true);
+        float tickDelta = context.deltaTracker().getGameTimeDeltaPartialTick(true);
         OfflineClient.INSTANCE.getEventBus().post(new Render2DEvent(context, tickDelta));
     }
 
@@ -96,10 +96,10 @@ public class HudMixin {
         offlineclient$skip(ci, ClearView::blocksVignette);
     }
 
-    @Inject(method = "extractSlot(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IILnet/minecraft/client/DeltaTracker;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;I)V",
+    @Inject(method = "extractSlot(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IILnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;I)V",
         at = @At("HEAD"))
-    private void onExtractSlot(GuiGraphicsExtractor context, int x, int y, DeltaTracker tickCounter,
-                               Player player, ItemStack stack, int seed, CallbackInfo ci) {
+    private void onExtractSlot(GuiGraphicsExtractor context, int x, int y, Player player, ItemStack stack, int seed,
+                               CallbackInfo ci) {
         ItemHighlight highlight = Modules.get(ItemHighlight.class);
         if (highlight == null || Conceal.hides(Conceal.Part.OVERLAY)) {
             return;
@@ -112,28 +112,26 @@ public class HudMixin {
 
     // The HUD editor draws the hotbar group itself above its shade.
     @WrapOperation(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/Hud;extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
-    private void onHotbarGroup(Hud hud, GuiGraphicsExtractor context, DeltaTracker delta,
-                               Operation<Void> original) {
+            target = "Lnet/minecraft/client/gui/Hud;extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void onHotbarGroup(Hud hud, GuiGraphicsExtractor context, Operation<Void> original) {
         if (!(OfflineClient.MC.gui.screen() instanceof HudEditorScreen)) {
-            original.call(hud, context, delta);
+            original.call(hud, context);
         }
     }
 
     @WrapOperation(
-        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/Hud;extractItemHotbar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
-    private void placeHotbar(Hud hud, GuiGraphicsExtractor context, DeltaTracker delta,
-                             Operation<Void> original) {
-        offlineclient$place(GamePart.HOTBAR, context, () -> original.call(hud, context, delta));
+            target = "Lnet/minecraft/client/gui/Hud;extractItemHotbar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void placeHotbar(Hud hud, GuiGraphicsExtractor context, Operation<Void> original) {
+        offlineclient$place(GamePart.HOTBAR, context, () -> original.call(hud, context));
     }
 
     // A mount's hearts take the place of the hunger bar.
     @WrapOperation(
-        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/Hud;extractVehicleHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
     private void placeMountHealth(Hud hud, GuiGraphicsExtractor context, Operation<Void> original) {
@@ -141,16 +139,15 @@ public class HudMixin {
     }
 
     @WrapOperation(
-        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
-    private void placeBarBackground(ContextualBar bar, GuiGraphicsExtractor context, DeltaTracker delta,
-                                    Operation<Void> original) {
-        offlineclient$place(GamePart.EXPERIENCE, context, () -> original.call(bar, context, delta));
+            target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void placeBarBackground(ContextualBar bar, GuiGraphicsExtractor context, Operation<Void> original) {
+        offlineclient$place(GamePart.EXPERIENCE, context, () -> original.call(bar, context));
     }
 
     @WrapOperation(
-        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractExperienceLevel(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V"))
     private void placeLevel(GuiGraphicsExtractor context, Font font, int level, Operation<Void> original) {
@@ -158,16 +155,15 @@ public class HudMixin {
     }
 
     @WrapOperation(
-        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
-    private void placeBar(ContextualBar bar, GuiGraphicsExtractor context, DeltaTracker delta,
-                          Operation<Void> original) {
-        offlineclient$place(GamePart.EXPERIENCE, context, () -> original.call(bar, context, delta));
+            target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void placeBar(ContextualBar bar, GuiGraphicsExtractor context, Operation<Void> original) {
+        offlineclient$place(GamePart.EXPERIENCE, context, () -> original.call(bar, context));
     }
 
     @WrapOperation(
-        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/Hud;extractSelectedItemName(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
     private void placeItemName(Hud hud, GuiGraphicsExtractor context, Operation<Void> original) {
@@ -175,12 +171,11 @@ public class HudMixin {
     }
 
     @WrapOperation(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/Hud;extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
-    private void placeActionBar(Hud hud, GuiGraphicsExtractor context, DeltaTracker delta,
-                                Operation<Void> original) {
-        offlineclient$place(GamePart.ACTION_BAR, context, () -> original.call(hud, context, delta));
+            target = "Lnet/minecraft/client/gui/Hud;extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void placeActionBar(Hud hud, GuiGraphicsExtractor context, Operation<Void> original) {
+        offlineclient$place(GamePart.ACTION_BAR, context, () -> original.call(hud, context));
     }
 
     @WrapOperation(
@@ -270,8 +265,8 @@ public class HudMixin {
 
     // The first sprite is the crosshair itself and the attack indicator under it comes after.
     @WrapOperation(method = "extractCrosshair", at = @At(value = "INVOKE", ordinal = 0,
-        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-    private void onCrosshairSprite(GuiGraphicsExtractor context, RenderPipeline pipeline, Identifier sprite, int x,
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private void onCrosshairSprite(GuiGraphicsExtractor context, GuiPipeline pipeline, Identifier sprite, int x,
                                    int y, int width, int height, Operation<Void> original) {
         Crosshair crosshair = Conceal.hides(Conceal.Part.OVERLAY) ? null : Modules.active(Crosshair.class);
         if (crosshair == null) {

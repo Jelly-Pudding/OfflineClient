@@ -7,11 +7,11 @@ import com.jellypudding.offlineclient.module.Category;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
+import com.jellypudding.offlineclient.util.OwnId;
 import com.jellypudding.offlineclient.util.WindLaunch;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.Optional;
 
 public final class NoKnockback extends Module {
 
@@ -71,8 +71,12 @@ public final class NoKnockback extends Module {
     // A wind charge thrown at your own feet is meant to lift you.
     @Subscribe
     private void onPacketReceive(PacketReceiveEvent event) {
-        if (!(event.getPacket() instanceof ClientboundExplodePacket packet)
-            || packet.playerKnockback().isEmpty() || WindLaunch.ownBlast(packet)) {
+        if (event.getPacket() instanceof ClientboundExplodePacket blast) {
+            WindLaunch.heard(blast);
+            return;
+        }
+        if (!(event.getPacket() instanceof ClientboundAddEntityMotionPacket packet)
+            || !OwnId.is(packet.id()) || WindLaunch.awaitsBlast()) {
             return;
         }
         double h = (separateExplosions.isOn() ? explosionHorizontal : horizontal).getValue() / 100.0;
@@ -80,12 +84,8 @@ public final class NoKnockback extends Module {
         if (h == 1 && v == 1) {
             return;
         }
-        Vec3 push = packet.playerKnockback().get();
-        // Scaling the packet keeps the particles and the sound.
-        event.setPacket(new ClientboundExplodePacket(
-            packet.center(), packet.radius(), packet.blockCount(),
-            Optional.of(new Vec3(push.x * h, push.y * v, push.z * h)),
-            packet.explosionParticle(), packet.explosionSound(), packet.blockParticles(),
-            packet.playSound()));
+        Vec3 push = packet.impulse();
+        event.setPacket(new ClientboundAddEntityMotionPacket(packet.id(),
+            new Vec3(push.x * h, push.y * v, push.z * h)));
     }
 }

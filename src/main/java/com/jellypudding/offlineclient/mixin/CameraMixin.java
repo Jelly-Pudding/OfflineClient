@@ -102,8 +102,8 @@ public abstract class CameraMixin {
         return zoom == null ? original : zoom.applyZoom(original);
     }
 
-    // The FOV effects option scales the zoom of speed and of water and lava. These two reads are
-    // all the game makes of it. Freecam's Still view and ElytraFly's Bounce hold it at nought.
+    // The FOV effects option scales the zoom of speed and of water and lava and of dying. Freecam's
+    // Still view and ElytraFly's Bounce hold the first two at nought.
     @ModifyArg(method = "tickFov()V",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/AbstractClientPlayer;getFieldOfViewModifier(ZF)F"),
@@ -119,7 +119,7 @@ public abstract class CameraMixin {
     }
 
     // What lies outside this view is never drawn. It has to be as wide as the picture.
-    @ModifyArg(method = "createProjectionMatrixForCulling()Lorg/joml/Matrix4f;",
+    @ModifyArg(method = "createCullFrustum()Lnet/minecraft/client/renderer/culling/Frustum;",
         at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;", remap = false),
         index = 1)
     private float onCullingRatio(float ratio) {
@@ -127,7 +127,7 @@ public abstract class CameraMixin {
     }
 
     @ModifyArg(method = "modifyFovBasedOnDeathOrFluid(FF)F",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F"),
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;lerp(FFF)F", ordinal = 1),
         index = 0)
     private float onFluidFovScale(float scale) {
         return offlineclient$fovScale(scale);

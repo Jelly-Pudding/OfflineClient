@@ -106,9 +106,9 @@ public final class ChunkWindow {
         return section.getBlockState(x & 15, y & 15, z & 15);
     }
 
-    // The stored biome at quarter block coordinates. The chunk holding them must be in the window.
-    public Holder<Biome> noiseBiome(int quartX, int quartY, int quartZ) {
-        return chunkAt(quartX >> 2, quartZ >> 2).getNoiseBiome(quartX, quartY, quartZ);
+    // The stored biome of a block. The chunk holding it must be in the window.
+    public Holder<Biome> biome(int x, int y, int z) {
+        return chunkAt(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z)).getBiome(x, y, z);
     }
 
     private LevelChunk chunkAt(int x, int z) {

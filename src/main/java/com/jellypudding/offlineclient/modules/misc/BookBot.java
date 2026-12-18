@@ -345,7 +345,7 @@ public final class BookBot extends Module {
             if (!page.isEmpty()) {
                 page.append('\n');
             }
-            page.append(line.getString());
+            page.append(line.getString(Integer.MAX_VALUE));
             if (++lineCount == BookText.PAGE_LINES) {
                 result.add(page.toString());
                 page.setLength(0);

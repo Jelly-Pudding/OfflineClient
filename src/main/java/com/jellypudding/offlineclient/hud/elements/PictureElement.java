@@ -10,7 +10,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 
 // Read off the game thread and read again whenever the file changes.
 public final class PictureElement extends HudElement {
@@ -23,7 +23,7 @@ public final class PictureElement extends HudElement {
     private final TextSetting file;
     private final PictureFile picture = new PictureFile(this::take);
 
-    private DynamicTexture texture;
+    private TextureResources texture;
     private int across = SIDE;
     private int down = SIDE;
     private String problem;
@@ -53,13 +53,14 @@ public final class PictureElement extends HudElement {
             double scale = (double) SIDE / Math.max(pixels.getWidth(), pixels.getHeight());
             across = Math.max(1, (int) Math.round(pixels.getWidth() * scale));
             down = Math.max(1, (int) Math.round(pixels.getHeight() * scale));
-            texture = new DynamicTexture(() -> "OfflineClient picture", pixels);
+            texture = TextureResources.from2dImage(() -> "OfflineClient picture", pixels);
+            pixels.close();
         }
     }
 
     // A picture drawn smaller than it is gets smoothed. One drawn larger keeps its pixels sharp.
     private GpuSampler sampler() {
-        boolean shrunk = texture.getPixels().getWidth() > boxWidth() * OfflineClient.MC.getWindow().getGuiScale();
+        boolean shrunk = texture.texture().getWidth(0) > boxWidth() * OfflineClient.MC.getWindow().getGuiScale();
         return RenderSystem.getSamplerCache().getClampToEdge(shrunk ? FilterMode.LINEAR : FilterMode.NEAREST);
     }
 
@@ -84,7 +85,7 @@ public final class PictureElement extends HudElement {
     @Override
     public void render(GuiGraphicsExtractor context, Font font) {
         if (texture != null) {
-            context.blit(texture.getTextureView(), sampler(), 0, 0, across, down, 0, 1, 0, 1);
+            context.blit(texture.textureView(), sampler(), 0, 0, across, down, 0, 1, 0, 1);
         } else if (problem != null) {
             write(context, font, problem, 0, 0, PROBLEM_INK);
         } else {

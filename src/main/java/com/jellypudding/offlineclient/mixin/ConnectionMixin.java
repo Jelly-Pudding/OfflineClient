@@ -23,6 +23,8 @@ import io.netty.handler.timeout.TimeoutException;
 import net.minecraft.network.BandwidthDebugMonitor;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
+import net.minecraft.network.QueryProperties;
+import net.minecraft.network.ServerConnectionDetails;
 import net.minecraft.network.SkipPacketEncoderException;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -35,7 +37,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Mixin(Connection.class)
 public abstract class ConnectionMixin extends SimpleChannelInboundHandler<Packet<?>> {
@@ -113,7 +117,7 @@ public abstract class ConnectionMixin extends SimpleChannelInboundHandler<Packet
 
     // Whilst Linger keeps you in the world of a dropped connection the game is not told that the
     // connection ended.
-    @Inject(method = "handleDisconnection", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "handleDisconnection()V", at = @At("HEAD"), cancellable = true)
     private void onHandleDisconnection(CallbackInfo ci) {
         Linger linger = Modules.get(Linger.class);
         if (linger != null && linger.keeps((Connection) (Object) this)) {
@@ -135,16 +139,27 @@ public abstract class ConnectionMixin extends SimpleChannelInboundHandler<Packet
     // into a join come here. A world of your own and a look at the server list do not.
     @ModifyVariable(
         method = {
-            "initiateServerboundPlayConnection(Ljava/lang/String;I"
+            "initiateServerboundPlayConnection(Lnet/minecraft/network/ServerConnectionDetails;"
                 + "Lnet/minecraft/network/protocol/login/ClientLoginPacketListener;)V",
-            "initiateServerboundPlayConnection(Ljava/lang/String;ILnet/minecraft/network/ProtocolInfo;"
-                + "Lnet/minecraft/network/ProtocolInfo;Lnet/minecraft/network/ClientboundPacketListener;Z)V"},
+            "initiateServerboundPlayConnection(Lnet/minecraft/network/ServerConnectionDetails;"
+                + "Lnet/minecraft/network/ProtocolInfo;Lnet/minecraft/network/ProtocolInfo;"
+                + "Lnet/minecraft/network/ClientboundPacketListener;Z)V"},
         at = @At("HEAD"),
         argsOnly = true)
-    private String nameJoinedHost(String hostName) {
+    private ServerConnectionDetails nameJoinedHost(ServerConnectionDetails typed) {
         ServerSpoof spoof = Modules.get(ServerSpoof.class);
         Connection joining = (Connection) (Object) this;
-        return spoof == null || joining.isMemoryConnection() ? hostName : spoof.joining(joining, hostName);
+        if (spoof == null || joining.isMemoryConnection()) {
+            return typed;
+        }
+        String host = spoof.joining(joining, typed.host());
+        if (host.equals(typed.host())) {
+            return typed;
+        }
+        // A lookup that led elsewhere sends the typed address along as a property.
+        Map<String, String> properties = new LinkedHashMap<>(typed.properties().asMap());
+        properties.remove(ServerConnectionDetails.KEY_ORIGIN_ADDRESS);
+        return new ServerConnectionDetails(host, typed.port(), QueryProperties.fromMap(properties));
     }
 
     @WrapMethod(

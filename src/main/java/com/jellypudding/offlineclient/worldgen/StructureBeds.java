@@ -1,6 +1,6 @@
 package com.jellypudding.offlineclient.worldgen;
 
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
@@ -33,7 +33,7 @@ public final class StructureBeds {
         Blocks.COPPER_BULB.waxed().unaffected());
 
     // The bell and the job sites. Every village centre has a bell but one zombie taiga square.
-    private static final Set<ResourceKey<PoiType>> VILLAGE_POINTS = Set.of(PoiTypes.MEETING, PoiTypes.ARMORER,
+    private static final Set<Holder<PoiType>> VILLAGE_POINTS = Set.of(PoiTypes.MEETING, PoiTypes.ARMORER,
         PoiTypes.BUTCHER, PoiTypes.CARTOGRAPHER, PoiTypes.CLERIC, PoiTypes.FARMER, PoiTypes.FISHERMAN,
         PoiTypes.FLETCHER, PoiTypes.LEATHERWORKER, PoiTypes.LIBRARIAN, PoiTypes.MASON, PoiTypes.SHEPHERD,
         PoiTypes.TOOLSMITH, PoiTypes.WEAPONSMITH);
@@ -59,7 +59,7 @@ public final class StructureBeds {
     }
 
     public static boolean villageBlock(BlockState state) {
-        return PoiTypes.forState(state).filter(type -> type.is(VILLAGE_POINTS::contains)).isPresent();
+        return PoiTypes.forState(state).filter(VILLAGE_POINTS::contains).isPresent();
     }
 
     // Abandoned villages keep zombie villagers in place of villagers.

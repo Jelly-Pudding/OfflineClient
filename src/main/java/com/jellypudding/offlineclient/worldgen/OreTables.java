@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
-// The ore features of the 26.3 data pack in the order the decoration step runs them. The
+// The ore features of the 26.4 data pack in the order the decoration step runs them. The
 // numbers come from placed_feature and feature in the game jar. The indices are where
 // FeatureSorter puts each feature among every feature of its step on a vanilla server.
 public final class OreTables {
@@ -48,19 +48,25 @@ public final class OreTables {
     private static final int NETHER_BOTTOM = 0;
     private static final int NETHER_TOP = 127;
 
-    // Tuff takes the stone form of an ore from height nought up and the deepslate form
-    // up to height eight.
+    // Tuff takes the stone form of an ore from height four up and the deepslate form below it.
+    private static final RuleTest STONE = new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES);
+    private static final RuleTest DEEPSLATE = new TagMatchTest(BlockTags.DEEPSLATE_ORE_REPLACEABLES);
     private static final RuleTest TUFF = new TagMatchTest(BlockTags.HEIGHT_SPECIFIC_ORE_REPLACEABLES);
-    private static final RuleTest STONE_FORM = RuleTest.anyOf(
-        RuleTest.allOf(TUFF, new HeightMatchTest(0, 2031)),
-        RuleTest.allOf(RuleTest.not(TUFF), new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES)));
-    private static final RuleTest DEEPSLATE_FORM = RuleTest.anyOf(
-        RuleTest.allOf(TUFF, new HeightMatchTest(-2032, 8)),
-        RuleTest.allOf(RuleTest.not(TUFF), new TagMatchTest(BlockTags.DEEPSLATE_ORE_REPLACEABLES)));
+    private static final HeightMatchTest STONE_FORM_HEIGHT = new HeightMatchTest(4, 2031);
+    // An ice cave ore first turns the calcite and packed ice round its spot into stone.
+    private static final RuleTest ICE = new TagMatchTest(BlockTags.ICE_CAVE_ORE_REPLACEABLES);
+    private static final OreFeature ICE_CAVE_SHELL = new OreFeature(List.of(
+        new BlockReplacement(STONE, Blocks.STONE.defaultBlockState()),
+        new BlockReplacement(DEEPSLATE, Blocks.DEEPSLATE.defaultBlockState()),
+        new BlockReplacement(RuleTest.allOf(STONE_FORM_HEIGHT, RuleTest.anyOf(TUFF, ICE)),
+            Blocks.STONE.defaultBlockState()),
+        new BlockReplacement(RuleTest.anyOf(TUFF, ICE), Blocks.DEEPSLATE.defaultBlockState())), 20, 0);
     private static final RuleTest NETHERRACK = new BlockMatchTest(Blocks.NETHERRACK);
     private static final RuleTest NETHER_STONE = new TagMatchTest(BlockTags.BASE_STONE_NETHER);
 
     private static final Predicate<ResourceKey<Biome>> EVERY_BIOME = biome -> true;
+    private static final Predicate<ResourceKey<Biome>> ICE_CAVES = Biomes.ICE_CAVES::equals;
+    private static final Predicate<ResourceKey<Biome>> NOT_ICE_CAVES = ICE_CAVES.negate();
     private static final Predicate<ResourceKey<Biome>> MOUNTAINS = Set.of(Biomes.CHERRY_GROVE,
         Biomes.FROZEN_PEAKS, Biomes.GROVE, Biomes.JAGGED_PEAKS, Biomes.MEADOW, Biomes.SNOWY_SLOPES,
         Biomes.STONY_PEAKS, Biomes.WINDSWEPT_FOREST, Biomes.WINDSWEPT_GRAVELLY_HILLS,
@@ -71,46 +77,83 @@ public final class OreTables {
     private static final Predicate<ResourceKey<Biome>> BASALT_DELTAS = Biomes.BASALT_DELTAS::equals;
 
     public static final Table OVERWORLD = new Table(-64, 320, false, List.of(
-        overworld("ore_coal_upper", 9, count(30), Height.uniform(136, OVERWORLD_TOP),
-            blob(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, 17, 0), EVERY_BIOME, OreKind.COAL),
-        overworld("ore_coal_lower", 10, count(20), Height.trapezoid(0, 192),
-            blob(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, 17, 0.5F), EVERY_BIOME, OreKind.COAL),
-        overworld("ore_iron_upper", 11, count(90), Height.trapezoid(80, 384),
-            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 9, 0), EVERY_BIOME, OreKind.IRON),
-        overworld("ore_iron_middle", 12, count(10), Height.trapezoid(-24, 56),
-            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 9, 0), EVERY_BIOME, OreKind.IRON),
-        overworld("ore_iron_small", 13, count(10), Height.uniform(OVERWORLD_BOTTOM, 72),
-            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 4, 0), EVERY_BIOME, OreKind.IRON),
-        overworld("ore_gold", 14, count(4), Height.trapezoid(-64, 32),
-            blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0.5F), EVERY_BIOME, OreKind.GOLD),
-        overworld("ore_gold_lower", 15, Attempts.count(UniformInt.of(0, 1)), Height.uniform(-64, -48),
-            blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0.5F), EVERY_BIOME, OreKind.GOLD),
-        overworld("ore_redstone", 16, count(4), Height.uniform(OVERWORLD_BOTTOM, 15),
-            blob(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, 8, 0), EVERY_BIOME, OreKind.REDSTONE),
-        overworld("ore_redstone_lower", 17, count(8),
+        iceCave("ice_cave_ore_coal_upper", 9, count(30), Height.uniform(136, OVERWORLD_TOP),
+            blob(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, 17, 0), ICE_CAVES, OreKind.COAL),
+        iceCave("ice_cave_ore_coal_lower", 10, count(20), Height.trapezoid(0, 192),
+            blob(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, 17, 0.5F), ICE_CAVES, OreKind.COAL),
+        iceCave("ice_cave_ore_iron_upper", 11, count(90), Height.trapezoid(80, 384),
+            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 9, 0), ICE_CAVES, OreKind.IRON),
+        iceCave("ice_cave_ore_iron_middle", 12, count(10), Height.trapezoid(-24, 56),
+            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 9, 0), ICE_CAVES, OreKind.IRON),
+        iceCave("ice_cave_ore_iron_small", 13, count(10), Height.uniform(OVERWORLD_BOTTOM, 72),
+            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 4, 0), ICE_CAVES, OreKind.IRON),
+        iceCave("ice_cave_ore_gold", 14, count(4), Height.trapezoid(-64, 32),
+            blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0.5F), ICE_CAVES, OreKind.GOLD),
+        iceCave("ice_cave_ore_gold_lower", 15, Attempts.count(UniformInt.of(0, 1)), Height.uniform(-64, -48),
+            blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0.5F), ICE_CAVES, OreKind.GOLD),
+        iceCave("ice_cave_ore_redstone", 16, count(4), Height.uniform(OVERWORLD_BOTTOM, 15),
+            blob(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, 8, 0), ICE_CAVES, OreKind.REDSTONE),
+        iceCave("ice_cave_ore_redstone_lower", 17, count(8),
             Height.trapezoid(OVERWORLD_BOTTOM - 32, OVERWORLD_BOTTOM + 32),
-            blob(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, 8, 0), EVERY_BIOME, OreKind.REDSTONE),
-        overworld("ore_diamond", 18, count(7), Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
-            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 4, 0.5F), EVERY_BIOME, OreKind.DIAMOND),
-        overworld("ore_diamond_medium", 19, count(2), Height.uniform(-64, -4),
-            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 8, 0.5F), EVERY_BIOME, OreKind.DIAMOND),
-        overworld("ore_diamond_large", 20, Attempts.rarity(9),
+            blob(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, 8, 0), ICE_CAVES, OreKind.REDSTONE),
+        iceCave("ice_cave_ore_diamond", 18, count(7),
             Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
-            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 12, 0.7F), EVERY_BIOME, OreKind.DIAMOND),
-        overworld("ore_diamond_buried", 21, count(4),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 4, 0.5F), ICE_CAVES, OreKind.DIAMOND),
+        iceCave("ice_cave_ore_diamond_medium", 19, count(2), Height.uniform(-64, -4),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 8, 0.5F), ICE_CAVES, OreKind.DIAMOND),
+        iceCave("ice_cave_ore_diamond_large", 20, Attempts.rarity(9),
             Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
-            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 8, 1), EVERY_BIOME, OreKind.DIAMOND),
-        overworld("ore_lapis", 22, count(2), Height.trapezoid(-32, 32),
-            blob(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE, 7, 0), EVERY_BIOME, OreKind.LAPIS),
-        overworld("ore_lapis_buried", 23, count(4), Height.uniform(OVERWORLD_BOTTOM, 64),
-            blob(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE, 7, 1), EVERY_BIOME, OreKind.LAPIS),
-        overworld("ore_copper_large", 24, count(16), Height.trapezoid(-16, 112),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 12, 0.7F), ICE_CAVES, OreKind.DIAMOND),
+        iceCave("ice_cave_ore_diamond_buried", 21, count(4),
+            Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 8, 1), ICE_CAVES, OreKind.DIAMOND),
+        iceCave("ice_cave_ore_lapis", 22, count(2), Height.trapezoid(-32, 32),
+            blob(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE, 7, 0), ICE_CAVES, OreKind.LAPIS),
+        iceCave("ice_cave_ore_lapis_buried", 23, count(4), Height.uniform(OVERWORLD_BOTTOM, 64),
+            blob(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE, 7, 1), ICE_CAVES, OreKind.LAPIS),
+        iceCave("ice_cave_ore_copper", 24, count(16), Height.trapezoid(-16, 112),
+            blob(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE, 10, 0), ICE_CAVES, OreKind.COPPER),
+        overworld("ore_coal_upper", 30, count(30), Height.uniform(136, OVERWORLD_TOP),
+            blob(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, 17, 0), NOT_ICE_CAVES, OreKind.COAL),
+        overworld("ore_coal_lower", 31, count(20), Height.trapezoid(0, 192),
+            blob(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, 17, 0.5F), NOT_ICE_CAVES, OreKind.COAL),
+        overworld("ore_iron_upper", 32, count(90), Height.trapezoid(80, 384),
+            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 9, 0), NOT_ICE_CAVES, OreKind.IRON),
+        overworld("ore_iron_middle", 33, count(10), Height.trapezoid(-24, 56),
+            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 9, 0), NOT_ICE_CAVES, OreKind.IRON),
+        overworld("ore_iron_small", 34, count(10), Height.uniform(OVERWORLD_BOTTOM, 72),
+            blob(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, 4, 0), NOT_ICE_CAVES, OreKind.IRON),
+        overworld("ore_gold", 35, count(4), Height.trapezoid(-64, 32),
+            blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0.5F), NOT_ICE_CAVES, OreKind.GOLD),
+        overworld("ore_gold_lower", 36, Attempts.count(UniformInt.of(0, 1)), Height.uniform(-64, -48),
+            blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0.5F), NOT_ICE_CAVES, OreKind.GOLD),
+        overworld("ore_redstone", 37, count(4), Height.uniform(OVERWORLD_BOTTOM, 15),
+            blob(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, 8, 0), NOT_ICE_CAVES, OreKind.REDSTONE),
+        overworld("ore_redstone_lower", 38, count(8),
+            Height.trapezoid(OVERWORLD_BOTTOM - 32, OVERWORLD_BOTTOM + 32),
+            blob(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, 8, 0), NOT_ICE_CAVES, OreKind.REDSTONE),
+        overworld("ore_diamond", 39, count(7), Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 4, 0.5F), NOT_ICE_CAVES, OreKind.DIAMOND),
+        overworld("ore_diamond_medium", 40, count(2), Height.uniform(-64, -4),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 8, 0.5F), NOT_ICE_CAVES, OreKind.DIAMOND),
+        overworld("ore_diamond_large", 41, Attempts.rarity(9),
+            Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 12, 0.7F), NOT_ICE_CAVES, OreKind.DIAMOND),
+        overworld("ore_diamond_buried", 42, count(4),
+            Height.trapezoid(OVERWORLD_BOTTOM - 80, OVERWORLD_BOTTOM + 80),
+            blob(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, 8, 1), NOT_ICE_CAVES, OreKind.DIAMOND),
+        overworld("ore_lapis", 43, count(2), Height.trapezoid(-32, 32),
+            blob(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE, 7, 0), NOT_ICE_CAVES, OreKind.LAPIS),
+        overworld("ore_lapis_buried", 44, count(4), Height.uniform(OVERWORLD_BOTTOM, 64),
+            blob(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE, 7, 1), NOT_ICE_CAVES, OreKind.LAPIS),
+        overworld("ore_copper_large", 45, count(16), Height.trapezoid(-16, 112),
             blob(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE, 20, 0), DRIPSTONE_CAVES, OreKind.COPPER),
-        overworld("ore_copper", 25, count(16), Height.trapezoid(-16, 112),
-            blob(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE, 10, 0), DRIPSTONE_CAVES.negate(), OreKind.COPPER),
-        overworld("ore_gold_extra", 28, count(50), Height.uniform(32, 256),
+        overworld("ore_copper", 46, count(16), Height.trapezoid(-16, 112),
+            blob(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE, 10, 0), DRIPSTONE_CAVES.or(ICE_CAVES).negate(),
+            OreKind.COPPER),
+        overworld("ore_gold_extra", 49, count(50), Height.uniform(32, 256),
             blob(Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, 9, 0), BADLANDS, OreKind.GOLD),
-        overworld("ore_emerald", 33, count(100), Height.trapezoid(-16, 480),
+        overworld("ore_emerald", 54, count(100), Height.trapezoid(-16, 480),
             blob(Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE, 3, 0), MOUNTAINS, OreKind.EMERALD)));
 
     // Magma is hidden by anti xray like an ore and it takes netherrack the later ores want.
@@ -164,13 +207,18 @@ public final class OreTables {
 
     private static PlacedOre overworld(String name, int index, Attempts attempts, Height height,
                                        OreFeature feature, Predicate<ResourceKey<Biome>> biomes, OreKind kind) {
-        return new PlacedOre(name, UNDERGROUND_ORES, index, attempts, height, feature, biomes, kind);
+        return new PlacedOre(name, UNDERGROUND_ORES, index, attempts, height, feature, biomes, kind, null);
+    }
+
+    private static PlacedOre iceCave(String name, int index, Attempts attempts, Height height,
+                                     OreFeature feature, Predicate<ResourceKey<Biome>> biomes, OreKind kind) {
+        return new PlacedOre(name, UNDERGROUND_ORES, index, attempts, height, feature, biomes, kind, ICE_CAVE_SHELL);
     }
 
     private static PlacedOre nether(String name, int index, Attempts attempts, Height height,
                                     AbstractOreFeature feature,
                                     Predicate<ResourceKey<Biome>> biomes, OreKind kind) {
-        return new PlacedOre(name, UNDERGROUND_DECORATION, index, attempts, height, feature, biomes, kind);
+        return new PlacedOre(name, UNDERGROUND_DECORATION, index, attempts, height, feature, biomes, kind, null);
     }
 
     private static Attempts count(int count) {
@@ -179,8 +227,10 @@ public final class OreTables {
 
     private static OreFeature blob(Block stoneForm, Block deepslateForm, int size, float discardNextToAir) {
         return new OreFeature(List.of(
-            new BlockReplacement(STONE_FORM, stoneForm.defaultBlockState()),
-            new BlockReplacement(DEEPSLATE_FORM, deepslateForm.defaultBlockState())), size, discardNextToAir);
+            new BlockReplacement(STONE, stoneForm.defaultBlockState()),
+            new BlockReplacement(DEEPSLATE, deepslateForm.defaultBlockState()),
+            new BlockReplacement(RuleTest.allOf(STONE_FORM_HEIGHT, TUFF), stoneForm.defaultBlockState()),
+            new BlockReplacement(TUFF, deepslateForm.defaultBlockState())), size, discardNextToAir);
     }
 
     private static OreFeature netherBlob(Block ore, int size) {

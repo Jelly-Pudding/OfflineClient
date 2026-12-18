@@ -9,6 +9,7 @@ import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.RegistryListSetting;
 import com.jellypudding.offlineclient.setting.Setting;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 
@@ -123,7 +124,7 @@ public final class AlertSound {
 
     private void playNext() {
         SoundEvent sound = playing.get(played % playing.size());
-        OfflineClient.MC.getSoundManager().play(SimpleSoundInstance.forUI(sound,
+        OfflineClient.MC.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound),
             pitch.getFloat() / PERCENT, volume.getFloat() / PERCENT));
         played++;
         if (played >= rings.getInt()) {

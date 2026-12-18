@@ -116,10 +116,9 @@ public abstract class TitleScreenMixin extends Screen {
     }
 
     @Inject(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At("TAIL"))
-    private void onRender(GuiGraphicsExtractor context, int mouseX, int mouseY,
-                          float partialTicks, CallbackInfo ci) {
+    private void onRender(GuiGraphicsExtractor context, CallbackInfo ci) {
         Font font = minecraft.font;
         float alpha = offlineclient$fadeAlpha();
 
@@ -141,12 +140,12 @@ public abstract class TitleScreenMixin extends Screen {
             return 0f;
         }
         float t = (Util.getMillis() - fadeInStart) / 2000f;
-        return Mth.clampedMap(Mth.clamp(t, 0f, 1f), 0.5f, 1f, 0f, 1f);
+        return Mth.clampedMap(Math.clamp(t, 0f, 1f), 0.5f, 1f, 0f, 1f);
     }
 
     // The top byte carries the fade alpha.
     @WrapOperation(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"))
     private void wrapVersionText(GuiGraphicsExtractor context, Font font, String text,

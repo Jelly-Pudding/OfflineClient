@@ -150,7 +150,7 @@ final class ChatFilter {
         }
         MutableComponent rebuilt = Component.empty();
         int[] at = {0};
-        message.visit((style, part) -> {
+        message.visitUnbounded((style, part) -> {
             StringBuilder shown = new StringBuilder(part);
             int end = at[0] + part.length();
             for (int i = starred.nextSetBit(at[0]); i >= 0 && i < end; i = starred.nextSetBit(i + 1)) {

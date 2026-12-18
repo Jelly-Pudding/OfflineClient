@@ -184,7 +184,7 @@ public final class BetterChat extends Module {
 
     private static Component collapse(Component message) {
         MutableComponent rebuilt = Component.empty();
-        message.visit((style, text) -> {
+        message.visitUnbounded((style, text) -> {
             Matcher matcher = BLANK_RUN.matcher(text);
             rebuilt.append(Component.literal(matcher.find() ? matcher.replaceAll("\n\n") : text)
                 .setStyle(style));

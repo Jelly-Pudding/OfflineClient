@@ -90,12 +90,14 @@ public final class RecoveryScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         context.fillGradient(0, 0, width, height, 0xB0101018, 0xD0060610);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         long now = System.currentTimeMillis();
         expire(now);
 
@@ -231,7 +233,7 @@ public final class RecoveryScreen extends Screen {
 
     private static void click() {
         OfflineClient.MC.getSoundManager()
-            .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
+            .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
     }
 
     @Override

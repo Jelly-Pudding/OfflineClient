@@ -134,8 +134,8 @@ public final class HoleSnap extends Module {
             return;
         }
         overHole = true;
-        double dx = Mth.clamp(hole.getX() + 0.5 - mc.player.getX(), -CENTRE_PULL, CENTRE_PULL);
-        double dz = Mth.clamp(hole.getZ() + 0.5 - mc.player.getZ(), -CENTRE_PULL, CENTRE_PULL);
+        double dx = Math.clamp(hole.getX() + 0.5 - mc.player.getX(), -CENTRE_PULL, CENTRE_PULL);
+        double dz = Math.clamp(hole.getZ() + 0.5 - mc.player.getZ(), -CENTRE_PULL, CENTRE_PULL);
         if (pull.isOn()) {
             mc.player.addDeltaMovement(new Vec3(0, -pullSpeed.getValue(), 0));
         }

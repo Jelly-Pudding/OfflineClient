@@ -98,6 +98,15 @@ public abstract class MouseHandlerMixin {
         }
     }
 
+    // The one call that hands a mouse button to the game's own controls.
+    @WrapOperation(method = "onButton(JLnet/minecraft/client/input/MouseButtonInfo;I)V",
+        at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/KeyMapping;set(Lcom/mojang/blaze3d/platform/InputConstants$Key;Z)V"))
+    private void onGameButton(InputConstants.Key key, boolean down, Operation<Void> original) {
+        InputUtil.trackGameButton(key.getValue(), down);
+        original.call(key, down);
+    }
+
     // Modules may take the wheel before it reaches the hotbar.
     @Inject(method = "onScroll(JDD)V", at = @At("HEAD"), cancellable = true)
     private void onScroll(long window, double horizontal, double vertical, CallbackInfo ci) {

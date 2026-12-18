@@ -41,7 +41,7 @@ public final class ServerPlugins {
         if (connection == null) {
             return names;
         }
-        for (CommandNode<?> node : connection.getCommands().getRoot().getChildren()) {
+        for (CommandNode<?> node : connection.commandSuggestions().dispatcher.getRoot().getChildren()) {
             names.add(node.getName().toLowerCase(Locale.ROOT));
         }
         return names;

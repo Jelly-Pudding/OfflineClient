@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-// Each block comes from the 26.3 terrain or its surface rules or ore veins or a feature some biome
+// Each block comes from the 26.4 terrain or its surface rules or ore veins or a feature some biome
 // places or from what those grow and form into. Every structure counts as placed and dungeons and
 // desert wells and fossils do as well.
 public final class NaturalBlocks {
@@ -62,7 +62,8 @@ public final class NaturalBlocks {
             Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.GRASS_BLOCK, Blocks.PODZOL,
             Blocks.MYCELIUM, Blocks.MUD, Blocks.CLAY, Blocks.GRAVEL, Blocks.SAND, Blocks.RED_SAND,
             Blocks.SANDSTONE, Blocks.RED_SANDSTONE, Blocks.TERRACOTTA, Blocks.SNOW, Blocks.SNOW_BLOCK,
-            Blocks.POWDER_SNOW, Blocks.ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.MOSS_BLOCK,
+            Blocks.POWDER_SNOW, Blocks.ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.BRITTLE_ICE,
+            Blocks.ICICLE, Blocks.ICE_CRYSTAL, Blocks.MOSS_BLOCK,
             Blocks.MOSS_CARPET, Blocks.PALE_MOSS_BLOCK, Blocks.PALE_MOSS_CARPET,
             Blocks.OAK_LOG, Blocks.OAK_LEAVES, Blocks.SPRUCE_LOG, Blocks.SPRUCE_LEAVES, Blocks.BIRCH_LOG,
             Blocks.BIRCH_LEAVES, Blocks.JUNGLE_LOG, Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LOG, Blocks.ACACIA_LEAVES,

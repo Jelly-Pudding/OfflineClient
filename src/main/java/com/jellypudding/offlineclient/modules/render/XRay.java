@@ -76,8 +76,10 @@ public final class XRay extends MeshFilterModule {
         MESH_ALPHA.set(alpha);
     }
 
-    public static int meshAlpha() {
-        return MESH_ALPHA.get();
+    // What SectionBufferBuilderMixin writes for each face of the block being meshed.
+    public static int faceAlpha() {
+        int alpha = MESH_ALPHA.get();
+        return alpha > 0 && alpha < 255 ? alpha : 255;
     }
 
     public static boolean meshingTranslucent() {

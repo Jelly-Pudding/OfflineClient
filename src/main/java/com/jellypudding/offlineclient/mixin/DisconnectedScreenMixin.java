@@ -95,8 +95,7 @@ public abstract class DisconnectedScreenMixin extends Screen {
             return;
         }
         if (module.showsConnectLog()) {
-            addRenderableOnly((graphics, mouseX, mouseY, delta) -> ConnectionLog.draw(graphics, font, width,
-                layout.getY()));
+            renderables.add(graphics -> ConnectionLog.draw(graphics, font, width, layout.getY()));
         }
         if (Conceal.hides(Conceal.Part.SCREENS) || !AutoReconnect.canReconnect()) {
             return;

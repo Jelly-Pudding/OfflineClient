@@ -16,7 +16,7 @@ import java.util.Set;
 
 // The blocks BaseFinder counts with how many of each mark a chunk. The world never puts down any
 // of them by itself and PlacedOnly reads them all. Each block was checked against every structure
-// template and jigsaw block and worldgen feature and generator piece of 26.3 and against weathering
+// template and jigsaw block and worldgen feature and generator piece of 26.4 and against weathering
 // and lightning and what endermen carry. The colours and copper stages a structure does use are
 // named where they are left out.
 public final class BaseBlocks {
@@ -128,9 +128,8 @@ public final class BaseBlocks {
             Blocks.POTTED_BROWN_MUSHROOM, Blocks.POTTED_CRIMSON_FUNGUS, Blocks.POTTED_WARPED_FUNGUS,
             Blocks.POTTED_CRIMSON_ROOTS, Blocks.POTTED_WARPED_ROOTS, Blocks.POTTED_AZALEA,
             Blocks.POTTED_FLOWERING_AZALEA, Blocks.POTTED_BAMBOO,
-            // Camps and villages and mansions plant jungle and acacia and cherry and dark oak saplings.
-            Blocks.OAK_SAPLING, Blocks.SPRUCE_SAPLING, Blocks.BIRCH_SAPLING, Blocks.PALE_OAK_SAPLING,
-            Blocks.POPLAR_SAPLING, Blocks.BAMBOO_SAPLING,
+            // Camps and villages and mansions plant every other sapling.
+            Blocks.SPRUCE_SAPLING, Blocks.BIRCH_SAPLING, Blocks.PALE_OAK_SAPLING, Blocks.BAMBOO_SAPLING,
             // These only come from the seeds a sniffer digs up.
             Blocks.TORCHFLOWER, Blocks.TORCHFLOWER_CROP, Blocks.PITCHER_PLANT, Blocks.PITCHER_CROP,
             // Only a wither's kills leave wither roses and only a player builds a wither.

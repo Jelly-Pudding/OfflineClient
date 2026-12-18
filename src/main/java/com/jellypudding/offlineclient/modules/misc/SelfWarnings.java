@@ -190,7 +190,7 @@ final class SelfWarnings {
 
     private static void warning(String line) {
         ChatUtil.message(line);
-        MC.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, WARNING_PITCH));
+        MC.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, WARNING_PITCH, 0.25f));
     }
 
     private void onPullBack(double distance) {

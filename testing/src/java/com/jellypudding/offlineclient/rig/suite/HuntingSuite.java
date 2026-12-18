@@ -480,7 +480,7 @@ public final class HuntingSuite implements Suite {
             StructureStart start = level.getChunk(SectionPos.blockToSectionCoord(at.getX()),
                 SectionPos.blockToSectionCoord(at.getZ()), ChunkStatus.STRUCTURE_STARTS)
                 .getStartForStructure(chamber.value());
-            return start == null || !start.isValid() ? null : start.getBoundingBox();
+            return start == null || start.getPieces().isEmpty() ? null : start.getBoundingBox();
         });
         rig.expect(found != null, "The land holds no trial chamber near its start");
         return found;

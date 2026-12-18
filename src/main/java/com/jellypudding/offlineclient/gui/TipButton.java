@@ -21,7 +21,7 @@ public final class TipButton extends Button.Plain {
     }
 
     @Override
-    protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics) {
         if (showsTip()) {
             String words = tip.get();
             if (!words.equals(shown)) {
@@ -29,7 +29,7 @@ public final class TipButton extends Button.Plain {
                 setTooltip(words.isEmpty() ? null : Tooltip.create(Component.literal(words)));
             }
         }
-        super.extractTooltipForNextRenderPass(graphics, mouseX, mouseY);
+        super.extractTooltipForNextRenderPass(graphics);
     }
 
     // The game shows a tooltip under the pointer and on a button the keyboard moved to. A click

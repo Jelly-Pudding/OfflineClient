@@ -288,11 +288,7 @@ public final class Jesus extends Module {
 
     @Subscribe
     private void onTick(TickEvent event) {
-        if (!active() || lifting) {
-            return;
-        }
-        if (mode.is(Mode.DOLPHIN)) {
-            dolphinTick();
+        if (!active() || lifting || mode.is(Mode.DOLPHIN)) {
             return;
         }
         Entity mover = mover(mc.player);
@@ -329,8 +325,10 @@ public final class Jesus extends Module {
         ticksSinceExit++;
     }
 
-    private void dolphinTick() {
-        if (mc.player.isShiftKeyDown() || !mc.player.isInWater()) {
+    // Called from the player mixin once the game has looked for water this tick. Before that it
+    // still goes by where the player stood a tick ago and the bob runs deeper.
+    public void swimUp() {
+        if (!mode.is(Mode.DOLPHIN) || !active() || mc.player.isShiftKeyDown() || !mc.player.isInWater()) {
             return;
         }
         Vec3 velocity = mc.player.getDeltaMovement();

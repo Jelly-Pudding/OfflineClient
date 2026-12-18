@@ -134,7 +134,7 @@ public final class ChatUtil {
     public static MutableComponent head(Component text, int characters) {
         MutableComponent head = Component.empty();
         int[] left = {characters};
-        text.visit((style, words) -> {
+        text.visitUnbounded((style, words) -> {
             String part = words.length() > left[0] ? words.substring(0, left[0]) : words;
             head.append(Component.literal(part).setStyle(style));
             left[0] -= part.length();

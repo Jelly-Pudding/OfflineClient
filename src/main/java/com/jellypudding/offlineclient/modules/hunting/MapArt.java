@@ -104,7 +104,7 @@ public final class MapArt extends Module {
         framed = 0;
     }
 
-    // Zero unless the menu holds more than one of the map. AbstractContainerScreenMixin paints the
+    // Zero unless the menu holds more than one of the map. SlotWidgetMixin paints the
     // slot with it.
     public int duplicateColor(AbstractContainerMenu menu, ItemStack stack) {
         MapId id = isEnabled() && duplicates.isOn() ? stack.get(DataComponents.MAP_ID) : null;

@@ -133,7 +133,7 @@ public final class DugPassages {
     // Water and bubble columns fill many shafts players dug.
     private boolean shaftOpen(int x, int y, int z) {
         return open(x, y, z)
-            || rules.waterShafts() && world.at(x, y, z).getFluidState().getType().isSame(Fluids.WATER);
+            || rules.waterShafts() && world.at(x, y, z).getFluidState().is(Fluids.WATER);
     }
 
     // Nought when it has no floor or no ceiling or its height is out of range.

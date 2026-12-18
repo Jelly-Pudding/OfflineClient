@@ -99,7 +99,7 @@ public final class UnmoddedText {
                 case KeybindContents keybind -> append(words, bound(keybind.getName()));
                 case ObjectContents object when object.fallback().isPresent() ->
                     append(words, object.fallback().get());
-                case ComponentContents other -> other.visit(part -> {
+                case ComponentContents other -> other.visitUnbounded(part -> {
                     words.append(part);
                     return Optional.empty();
                 });

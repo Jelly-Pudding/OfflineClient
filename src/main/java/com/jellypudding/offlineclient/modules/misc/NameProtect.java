@@ -195,7 +195,7 @@ public final class NameProtect extends Module {
             return message;
         }
         MutableComponent result = Component.empty();
-        message.visit((style, part) -> {
+        message.visitUnbounded((style, part) -> {
             append(result, part, style, renames);
             return Optional.empty();
         }, Style.EMPTY);

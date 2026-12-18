@@ -881,8 +881,8 @@ public final class HighwayBuilder extends Module {
     }
 
     // Sends a second block its start and stop at once. The server parks a slow one and finishes
-    // it on its next tick. Every start restarts the server's count and a slow one takes its
-    // target. A spare only goes out whilst the hand is between blocks with its own start to come.
+    // it by itself. Every start restarts the server's count and a slow one takes its target. A
+    // spare only goes out whilst the hand is between blocks with its own start to come.
     private void takeSpare(BlockPos busy) {
         MultiPlayerGameMode game = mc.gameMode;
         // The hand takes up its last block again without a start of its own.

@@ -33,6 +33,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -365,7 +366,8 @@ public final class Collectibles extends Module {
             + (layers == 0 ? "" : " with " + Tally.counted(layers, "pattern"));
         Component name = banner.getCustomName();
         String words = ChatUtil.withArticle(looks) + (name == null ? "" : " named " + name.getString());
-        return new Banner(pos, cloth(pos, banner.getBlockState()), banner.getBaseColor().getTextureDiffuseColor(),
+        return new Banner(pos, cloth(pos, banner.getBlockState()),
+            CommonColors.TEXTURE_TINT_COLORS.pick(banner.getBaseColor()),
             name == null ? looks : name.getString(), words);
     }
 

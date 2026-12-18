@@ -1,7 +1,6 @@
 package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.gui.TipButton;
-import com.jellypudding.offlineclient.modules.hunting.MapArt;
 import com.jellypudding.offlineclient.modules.misc.Conceal;
 import com.jellypudding.offlineclient.modules.player.ChestStealer;
 import com.jellypudding.offlineclient.modules.player.InventoryTweaks;
@@ -10,11 +9,11 @@ import com.jellypudding.offlineclient.modules.player.MenuTools;
 import com.jellypudding.offlineclient.modules.player.NoInteract;
 import com.jellypudding.offlineclient.modules.player.ShulkerPacker;
 import com.jellypudding.offlineclient.modules.render.BetterTooltips;
-import com.jellypudding.offlineclient.modules.render.ItemHighlight;
 import com.jellypudding.offlineclient.util.MenuClicks;
 import com.jellypudding.offlineclient.util.Modules;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -45,15 +44,13 @@ public abstract class AbstractContainerScreenMixin extends Screen {
     private static final int BUTTON_PADDING = 8;
     @Unique
     private static final int BUTTON_GAP = 2;
-    @Unique
-    private static final int SLOT_NUMBER_COLOR = 0xFFFFFF55;
 
     private AbstractContainerScreenMixin(Component title) {
         super(title);
     }
 
     @Shadow
-    protected Slot hoveredSlot;
+    protected abstract SlotWidget getHoveredSlot();
 
     @Shadow
     protected int leftPos;
@@ -106,71 +103,24 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         return x + width + BUTTON_GAP;
     }
 
-    // The paint goes down before the item and sits under it. The LootList row under the
-    // pointer paints its slot over ItemHighlight's colour and that over MapArt's.
-    @Inject(method = "extractSlot", at = @At("HEAD"))
-    private void onExtractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
-                               CallbackInfo ci) {
-        if (Conceal.hides(Conceal.Part.SCREENS)) {
-            return;
-        }
-        LootList list = Modules.get(LootList.class);
-        ItemHighlight highlight = Modules.get(ItemHighlight.class);
-        int color = list == null ? 0 : list.paintFor(slot);
-        if (color == 0 && highlight != null) {
-            color = highlight.colorFor(slot.getItem());
-        }
-        MapArt maps = Modules.get(MapArt.class);
-        if (color == 0 && maps != null) {
-            color = maps.duplicateColor(getMenu(), slot.getItem());
-        }
-        if (color != 0) {
-            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
-        }
-    }
-
-    // A slot's tooltip goes through an overload that has lost the stack. BetterTooltips takes it here
-    // where the slot is known to hold an item and the tooltip is about to be set.
-    @Inject(method = "extractTooltip(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V",
-        at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame("
-                + "Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;II"
-                + "Lnet/minecraft/resources/Identifier;Z)V"))
-    private void beforeSlotTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        BetterTooltips tooltips = Modules.get(BetterTooltips.class);
-        if (tooltips != null) {
-            tooltips.setHovered(hoveredSlot.getItem());
-        }
-    }
-
     // The list goes beside the container once it is drawn and before the tooltip.
     @Inject(method = "extractContents", at = @At("TAIL"))
-    private void afterExtractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick,
-                                      CallbackInfo ci) {
+    private void afterExtractContents(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         LootList list = Modules.get(LootList.class);
         if (list != null && !Conceal.hides(Conceal.Part.SCREENS)) {
-            list.draw(graphics, font, leftPos, topPos, imageWidth, mouseX, mouseY);
+            list.draw(graphics, font, leftPos, topPos, imageWidth, graphics.mouseX(), graphics.mouseY());
         }
     }
 
     // The wheel scrolls the LootList whilst the pointer is over it. A hidden list keeps the place
     // it was last drawn at and takes no wheel or click.
-    @Inject(method = "mouseScrolled(DDDD)Z", at = @At("HEAD"), cancellable = true)
-    private void onMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY,
-                                 CallbackInfoReturnable<Boolean> cir) {
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         LootList list = Modules.get(LootList.class);
         if (list != null && !Conceal.hides(Conceal.Part.SCREENS) && list.scroll(mouseX, mouseY, scrollY)) {
-            cir.setReturnValue(true);
+            return true;
         }
-    }
-
-    @Inject(method = "extractSlot", at = @At("TAIL"))
-    private void afterExtractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
-                                  CallbackInfo ci) {
-        MenuTools tools = Modules.get(MenuTools.class);
-        if (tools != null && tools.showsSlotNumbers() && !Conceal.hides(Conceal.Part.SCREENS)) {
-            graphics.text(font, String.valueOf(slot.index), slot.x, slot.y, SLOT_NUMBER_COLOR, true);
-        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     // A click that opens a container or book goes to BetterTooltips first. A left click on the
@@ -190,7 +140,8 @@ public abstract class AbstractContainerScreenMixin extends Screen {
             return;
         }
         InventoryTweaks tweaks = Modules.get(InventoryTweaks.class);
-        if (tweaks != null && getMenu().getCarried().isEmpty() && tweaks.middleClicked(event, getMenu(), hoveredSlot)) {
+        if (tweaks != null && getMenu().getCarried().isEmpty()
+            && tweaks.middleClicked(event, getMenu(), offlineclient$hoveredSlot())) {
             cir.setReturnValue(true);
         }
     }
@@ -206,11 +157,12 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 
     // The clicks a player makes in the screen come through here whilst a module clicks the
     // game mode itself. NoInteract only stops the throws made by hand.
-    @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+    @Inject(method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V",
         at = @At("HEAD"), cancellable = true)
-    private void onSlotClicked(Slot slot, int slotId, int button, ContainerInput kind, CallbackInfo ci) {
+    private void onSlotClicked(SlotWidget slot, int slotId, int button, ContainerInput kind, CallbackInfo ci) {
         NoInteract noInteract = Modules.active(NoInteract.class);
-        if (noInteract != null && noInteract.refusesThrow(getMenu(), slot == null ? slotId : slot.index, kind)) {
+        if (noInteract != null
+            && noInteract.refusesThrow(getMenu(), slot == null ? slotId : slot.slot().index, kind)) {
             ci.cancel();
         }
     }
@@ -224,18 +176,26 @@ public abstract class AbstractContainerScreenMixin extends Screen {
             || event.button() != InputConstants.MOUSE_BUTTON_LEFT || !event.hasShiftDown()) {
             return;
         }
-        if (hoveredSlot == null || !hoveredSlot.hasItem() || !getMenu().getCarried().isEmpty()) {
+        Slot hovered = offlineclient$hoveredSlot();
+        if (hovered == null || !hovered.hasItem() || !getMenu().getCarried().isEmpty()) {
             return;
         }
-        MenuClicks.quickMove(getMenu(), hoveredSlot.index);
+        MenuClicks.quickMove(getMenu(), hovered.index);
+    }
+
+    @Unique
+    private Slot offlineclient$hoveredSlot() {
+        SlotWidget hovered = getHoveredSlot();
+        return hovered == null ? null : hovered.slot();
     }
 
     // Nothing opens whilst an item is on the cursor. A drop still lands.
     @Unique
     private boolean offlineclient$openHovered(BetterTooltips tooltips) {
-        if (hoveredSlot == null || hoveredSlot.getItem().isEmpty() || !getMenu().getCarried().isEmpty()) {
+        Slot hovered = offlineclient$hoveredSlot();
+        if (hovered == null || hovered.getItem().isEmpty() || !getMenu().getCarried().isEmpty()) {
             return false;
         }
-        return tooltips.openContents(hoveredSlot.getItem());
+        return tooltips.openContents(hovered.getItem());
     }
 }

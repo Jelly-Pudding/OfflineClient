@@ -73,7 +73,7 @@ public final class ClientLines {
     }
 
     private static boolean clickable(Component text) {
-        return text.visit((style, part) -> Optional.ofNullable(style.getClickEvent()), Style.EMPTY).isPresent();
+        return text.visitUnbounded((style, part) -> Optional.ofNullable(style.getClickEvent()), Style.EMPTY).isPresent();
     }
 
     public static List<Line> newest(int count) {

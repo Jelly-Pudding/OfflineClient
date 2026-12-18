@@ -31,6 +31,7 @@ public final class InputUtil {
     private static final int UNDO_LETTER = 'z';
 
     private static final BitSet HELD_BUTTONS = new BitSet();
+    private static final BitSet GAME_BUTTONS = new BitSet();
     private static int buttonPresses;
     private static boolean ownUse;
 
@@ -75,14 +76,20 @@ public final class InputUtil {
         return mapping.matches(input.gameKey());
     }
 
-    // Every press and release of a mouse button comes through here. The game itself only
-    // remembers the first three and none of them under a screen.
+    // Every press and release of a mouse button comes through here.
     public static void trackButton(int button, boolean down) {
         if (button > 0) {
             HELD_BUTTONS.set(button, down);
         }
         if (down) {
             buttonPresses++;
+        }
+    }
+
+    // A press or release the game takes for its own controls. It takes none under a screen.
+    public static void trackGameButton(int button, boolean down) {
+        if (isLeft(button) || isRight(button) || isMiddle(button)) {
+            GAME_BUTTONS.set(button, down);
         }
     }
 
@@ -162,12 +169,7 @@ public final class InputUtil {
 
     // A click made under a screen never counts for one of the game's own controls.
     private static boolean buttonHeld(int button) {
-        return switch (button) {
-            case InputConstants.MOUSE_BUTTON_LEFT -> OfflineClient.MC.mouseHandler.isLeftPressed();
-            case InputConstants.MOUSE_BUTTON_RIGHT -> OfflineClient.MC.mouseHandler.isRightPressed();
-            case InputConstants.MOUSE_BUTTON_MIDDLE -> OfflineClient.MC.mouseHandler.isMiddlePressed();
-            default -> false;
-        };
+        return GAME_BUTTONS.get(button);
     }
 
     public static Input withShift(Input input, boolean shift) {

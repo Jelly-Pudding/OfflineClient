@@ -13,8 +13,8 @@ import com.jellypudding.offlineclient.util.EffectText;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffect;
@@ -192,7 +192,7 @@ public final class PotionTimersElement extends HudElement {
             int y = i * TextRow.LINE;
             int left = row.leftIn(widest, alignment()) + (after ? 0 : iconRoom(font));
             int iconLeft = after ? left + row.width() + ICON_GAP : left - iconRoom(font);
-            context.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(effect.getEffect()), iconLeft, y,
+            context.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(effect.getEffect()), iconLeft, y,
                 font.lineHeight, font.lineHeight, alphaOf(effect));
             row.draw(context, font, left, y);
         }

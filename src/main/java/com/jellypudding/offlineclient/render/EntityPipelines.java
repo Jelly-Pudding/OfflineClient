@@ -1,11 +1,14 @@
 package com.jellypudding.offlineclient.render;
 
 import com.jellypudding.offlineclient.OfflineClient;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
@@ -17,16 +20,30 @@ import java.util.Optional;
 // Matches the vanilla translucent entity pipeline but skips the depth test.
 public final class EntityPipelines {
 
-    private static final RenderPipeline CHAMS = RenderPipelines.register(
-        RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
-            .withLocation(Identifier.parse("offlineclient:pipeline/chams"))
-            .withShaderDefine("ALPHA_CUTOUT", 0.1f)
-            .withShaderDefine("PER_FACE_LIGHTING")
-            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withCull(false)
-            .withDepthStencilState(Optional.empty())
-            .build());
+    // The lit entity snippet the game had before it built its pipelines from parameters.
+    static final RenderPipeline.Snippet ENTITY_SNIPPET = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        .withBindGroupLayout(BindGroupLayouts.FOG)
+        .withVertexShader("core/entity")
+        .withFragmentShader("core/entity")
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
+        .withDepthStencilState(DepthStencilState.DEFAULT)
+        .withBindGroupLayout(BindGroupLayouts.LIGHTING)
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
+        .buildSnippet();
+
+    private static final RenderPipeline CHAMS = RenderPipeline.builder(ENTITY_SNIPPET)
+        .withLocation(Identifier.parse("offlineclient:pipeline/chams"))
+        .withShaderDefine("ALPHA_CUTOUT", 0.1f)
+        .withShaderDefine("PER_FACE_LIGHTING")
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withCull(false)
+        .withDepthStencilState(Optional.empty())
+        .build();
 
     private record Key(Identifier texture, boolean solid) {
     }
@@ -48,7 +65,7 @@ public final class EntityPipelines {
     }
 
     private static RenderType create(Key key) {
-        RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(CHAMS)
+        RenderSetup.RenderSetupBuilder setup = RenderSetup.nonOitBuilder(CHAMS)
             .withTexture("Sampler0", key.texture())
             .useLightmap()
             .useOverlay()

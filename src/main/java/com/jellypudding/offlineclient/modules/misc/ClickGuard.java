@@ -78,13 +78,13 @@ final class ClickGuard {
         if (!showClicks.isOn()) {
             return message;
         }
-        boolean runs = message.visit((style, part) -> style.getClickEvent() instanceof ClickEvent.RunCommand
+        boolean runs = message.visitUnbounded((style, part) -> style.getClickEvent() instanceof ClickEvent.RunCommand
             ? Optional.of(part) : Optional.empty(), Style.EMPTY).isPresent();
         if (!runs) {
             return message;
         }
         MutableComponent rebuilt = Component.empty();
-        message.visit((style, part) -> {
+        message.visitUnbounded((style, part) -> {
             Style shown = style.getClickEvent() instanceof ClickEvent.RunCommand click
                 ? style.withHoverEvent(hoverWith(style.getHoverEvent(), click.command())) : style;
             rebuilt.append(Component.literal(part).setStyle(shown));

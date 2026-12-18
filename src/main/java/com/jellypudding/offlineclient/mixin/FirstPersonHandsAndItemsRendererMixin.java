@@ -77,9 +77,9 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
 
     @Inject(method = SUBMIT_ARM,
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;renderPlayerArm("
+            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;submitPlayerArm("
                 + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;"
-                + "IFFLnet/minecraft/world/entity/HumanoidArm;"
+                + "IFFLnet/minecraft/world/InteractionHand;Lnet/minecraft/world/entity/HumanoidArm;"
                 + "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V"))
     private void beforeArm(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands,
                            float partialTicks, float pitch, InteractionHand hand, float swing,

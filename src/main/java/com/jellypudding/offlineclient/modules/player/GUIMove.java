@@ -149,8 +149,8 @@ public final class GUIMove extends Module {
         }
         turning = true;
         // The pointer comes back to this position on release.
-        savedX = mc.mouseHandler.xpos();
-        savedY = mc.mouseHandler.ypos();
+        savedX = mc.mouseHandler.xpos;
+        savedY = mc.mouseHandler.ypos;
         mc.mouseHandler.setIgnoreFirstMove();
         InputConstants.grabMouse(mc.getWindow(), savedX, savedY);
     }

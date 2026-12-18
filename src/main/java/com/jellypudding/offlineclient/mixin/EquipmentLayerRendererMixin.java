@@ -14,23 +14,23 @@ import net.minecraft.world.item.equipment.EquipmentAsset;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EquipmentLayerRenderer.class)
 public abstract class EquipmentLayerRendererMixin {
 
     // Every worn piece on every entity is drawn by this overload. The short one only forwards to it.
     @Inject(
-        method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V",
+        method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)I",
         at = @At("HEAD"),
         cancellable = true)
     private void onRenderLayers(EquipmentClientInfo.LayerType layer, ResourceKey<EquipmentAsset> asset,
                                 Model<?> model, Object state, ItemStack stack, PoseStack poseStack,
                                 SubmitNodeCollector collector, int light, Identifier texture, int outline,
-                                int order, CallbackInfo ci) {
+                                int order, CallbackInfoReturnable<Integer> cir) {
         NoRender noRender = Modules.get(NoRender.class);
         if (noRender != null && noRender.hidesArmour(layer)) {
-            ci.cancel();
+            cir.setReturnValue(order);
         }
     }
 }

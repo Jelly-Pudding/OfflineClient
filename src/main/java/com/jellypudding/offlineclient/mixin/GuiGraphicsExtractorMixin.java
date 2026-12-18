@@ -5,6 +5,8 @@ import com.jellypudding.offlineclient.util.Modules;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +20,7 @@ import java.util.List;
 public class GuiGraphicsExtractorMixin {
 
     // Every tooltip set from a stack starts here. A slot's tooltip is set from its lines and its
-    // stack comes through AbstractContainerScreenMixin.
+    // stack comes through SlotWidgetMixin.
     @Inject(
         method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V",
         at = @At("HEAD"))
@@ -44,10 +46,13 @@ public class GuiGraphicsExtractorMixin {
     // a fresh one.
     @ModifyVariable(method = "setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;II"
         + "Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;"
-        + "Lnet/minecraft/resources/Identifier;ZZ)V",
+        + "Lnet/minecraft/resources/Identifier;ZI)V",
         at = @At("HEAD"), index = 2)
-    private List<ClientTooltipComponent> addPreview(List<ClientTooltipComponent> lines) {
+    private List<ClientTooltipComponent> addPreview(List<ClientTooltipComponent> lines, Font font,
+                                                    List<ClientTooltipComponent> sameLines, int x, int y,
+                                                    ClientTooltipPositioner positioner, Identifier style,
+                                                    boolean replaceExisting, int titleRows) {
         BetterTooltips tooltips = Modules.get(BetterTooltips.class);
-        return tooltips == null ? lines : tooltips.decorate(lines);
+        return tooltips == null ? lines : tooltips.decorate(lines, titleRows);
     }
 }

@@ -193,8 +193,9 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY,
-                                   float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         textInput.set(settings.isEditing());
         settings.forgetHeights();
         if (mouseX != lastMouseX || mouseY != lastMouseY) {
@@ -251,7 +252,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     private void drawGameHud(GuiGraphicsExtractor context) {
         Hud hud = minecraft.gui.hud;
         if (minecraft.player != null && minecraft.gameMode != null && !hud.isHidden()) {
-            hud.extractHotbarAndDecorations(context, minecraft.getDeltaTracker());
+            hud.extractHotbarAndDecorations(context);
         }
     }
 

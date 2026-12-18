@@ -113,7 +113,7 @@ public abstract class GuiScreenBase extends ScaledScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         GuiTheme.dimBackground(this, context);
     }
 

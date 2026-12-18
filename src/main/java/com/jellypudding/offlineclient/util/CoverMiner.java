@@ -115,8 +115,7 @@ public final class CoverMiner {
             return false;
         }
         // The server is left to count on the start sent for this block. A block put back after
-        // its spot broke counts from an older start and gets one of its own. That parks it and
-        // the plain server finishes a parked block on its next tick.
+        // its spot broke counts from an older start and gets one of its own.
         if (counted && !ready && pos.equals(startedAt)) {
             // The server finishes a parked block by itself with the tool in hand.
             if (mode.is(Mode.PACKET) && tool != -1) {

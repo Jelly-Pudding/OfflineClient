@@ -17,10 +17,9 @@ import net.minecraft.world.level.block.state.BlockState;
 // sends moves them. The target is the block the last slow start named. A stop only counts on
 // the target and breaks it at once when the ticks since the last start of any block times its
 // progress a tick reach the server's threshold. An early stop parks the target in the one
-// delayed slot. The server finishes a parked block on its next tick once the time since you
-// joined or respawned is longer than the block takes to break. Paper counts from its own start
-// and nearly always finishes it. An early stop whilst that slot is taken does nothing. Packet
-// miners ask here before they send and nothing they send goes to waste.
+// delayed slot. The server finishes a parked block by itself once its whole break time has
+// passed since that start. An early stop whilst that slot is taken does nothing. Packet miners
+// ask here before they send and nothing they send goes to waste.
 public final class BreakSlots {
 
     public static final BreakSlots INSTANCE = new BreakSlots();

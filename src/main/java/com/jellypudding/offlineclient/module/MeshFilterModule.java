@@ -2,6 +2,7 @@ package com.jellypudding.offlineclient.module;
 
 import com.jellypudding.offlineclient.event.Subscribe;
 import com.jellypudding.offlineclient.event.events.TickEvent;
+import com.jellypudding.offlineclient.render.TerrainAlpha;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.util.ChunkRebuild;
 import net.minecraft.world.level.block.Block;
@@ -52,7 +53,7 @@ public abstract class MeshFilterModule extends Module {
 
     private boolean snapshot() {
         Set<Block> next = Set.copyOf(chosenBlocks());
-        int nextAlpha = (int) Math.round(opacity.getValue() / 100.0 * 255.0);
+        int nextAlpha = TerrainAlpha.read() ? (int) Math.round(opacity.getValue() / 100.0 * 255.0) : 0;
         boolean changed = snapshotExtra();
         if (!next.equals(listed) || nextAlpha != alpha) {
             listed = next;

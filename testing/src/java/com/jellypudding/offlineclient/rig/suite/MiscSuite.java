@@ -27,7 +27,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
@@ -509,8 +508,8 @@ public final class MiscSuite implements Suite {
         rig.client().enable("AntiCrash");
         int mark = rig.client().chatMark();
         Vec3 centre = Vec3.atCenterOf(home.above(BLAST_HEIGHT));
-        sends(rig, new ClientboundExplodePacket(centre, BLAST_RADIUS, CRASH_BLOCKS, Optional.empty(),
-            ParticleTypes.EXPLOSION, SoundEvents.GENERIC_EXPLODE, WeightedList.of(), false));
+        sends(rig, new ClientboundExplodePacket(centre, BLAST_RADIUS, CRASH_BLOCKS,
+            Optional.of(ParticleTypes.EXPLOSION), Optional.empty(), WeightedList.of()));
         rig.ticks(CHAT_TICKS);
         List<String> said = rig.client().saidSince(mark);
         rig.expect(said.stream().anyMatch(line -> line.contains("explosion")), "AntiCrash said nothing of a blast of "
