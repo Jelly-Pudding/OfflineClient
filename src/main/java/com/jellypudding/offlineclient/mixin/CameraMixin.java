@@ -1,5 +1,6 @@
 package com.jellypudding.offlineclient.mixin;
 
+import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.modules.combat.AimAssist;
 import com.jellypudding.offlineclient.modules.movement.ElytraFly;
 import com.jellypudding.offlineclient.modules.render.AspectRatio;
@@ -12,6 +13,7 @@ import com.jellypudding.offlineclient.modules.render.XRay;
 import com.jellypudding.offlineclient.modules.render.Zoom;
 import com.jellypudding.offlineclient.util.AwayView;
 import com.jellypudding.offlineclient.util.Modules;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -94,6 +96,14 @@ public abstract class CameraMixin {
             || (noRender != null && noRender.skipsCaveCulling())) {
             state.smartCull = false;
         }
+    }
+
+    // Vanilla stops its effects from widening the view past this. A wider view set with the fov
+    // command stands.
+    @ModifyExpressionValue(method = "calculateFov(F)F",
+        at = @At(value = "CONSTANT", args = "floatValue=" + Camera.MAX_FOV))
+    private float onWidestFov(float vanilla) {
+        return Math.max(vanilla, OfflineClient.MC.options.fov().get());
     }
 
     @ModifyReturnValue(method = {"calculateFov(F)F", "calculateHudFov(F)F"}, at = @At("RETURN"))

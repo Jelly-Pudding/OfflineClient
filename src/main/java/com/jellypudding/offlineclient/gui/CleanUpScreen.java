@@ -73,11 +73,6 @@ public final class CleanUpScreen extends ListWindow {
         public String help() {
             return help;
         }
-
-        @Override
-        public boolean warns() {
-            return false;
-        }
     }
 
     private record Answer(String version, int protocol, long ping) {

@@ -165,7 +165,15 @@ def rigServerLibraries = {
         throw new GradleException("The server folder of testing/local.properties holds no paper jar.")
     }
     def list = zipTree(jars.last()).matching { include "META-INF/libraries.list" }.singleFile
-    files(list.readLines().findAll { it.trim() }.collect { new File(rigServer, "libraries/" + it.split("\t")[2]) })
+    def libraries = list.readLines().findAll { it.trim() }.collect {
+        new File(rigServer, "libraries/" + it.split("\t")[2])
+    }
+    // A jar that has never run has unpacked no libraries.
+    if (!libraries.every { it.isFile() }) {
+        throw new GradleException(
+            "The server of testing/local.properties has never run ${jars.last().name}. Start it once.")
+    }
+    files(libraries)
 }
 
 tasks.register("rigProbeClasses", JavaCompile) {

@@ -16,7 +16,9 @@ final class RowList<T> {
 
         String help();
 
-        boolean warns();
+        default boolean warns() {
+            return false;
+        }
     }
 
     record Row<T>(T item, String text, int color, String detail, List<? extends Button> buttons, String help) {

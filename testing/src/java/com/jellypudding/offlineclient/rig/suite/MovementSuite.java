@@ -7,6 +7,7 @@ import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.rig.suite.Motion.Moved;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.decoration.Cushion;
@@ -39,6 +40,7 @@ public final class MovementSuite implements Suite, Guarded {
     private static final int LEFT = InputConstants.KEY_A;
     private static final int RIGHT = InputConstants.KEY_D;
     private static final int USE = InputConstants.MOUSE_BUTTON_RIGHT;
+    private static final int SIDE_BUTTON = InputConstants.MOUSE_BUTTON_5;
 
     private static final int RUN_TICKS = 30;
     private static final int TAP_TICKS = 2;
@@ -124,6 +126,7 @@ public final class MovementSuite implements Suite, Guarded {
         plays.put("FastFall falls faster", this::fastFall);
         plays.put("NoSlowdown keeps the pace whilst eating", this::noSlowdown);
         plays.put("Sneak keeps the server told that you sneak", this::sneak);
+        plays.put("Sneak leaves a sneak held on a side button down as it goes off", this::sneakOnSideButton);
         plays.put("SnapTap lets the key pressed last win over its opposite", this::snapTap);
         plays.put("SnapTap lets the key pressed last win behind the inventory with InvWalk on",
             this::snapTapBehindAScreen);
@@ -740,6 +743,27 @@ public final class MovementSuite implements Suite, Guarded {
         rig.client().disable("Sneak");
         rig.ticks(TAP_TICKS * 5);
         rig.expect(!rig.world().holds("sneaking"), "The server still holds the player as sneaking with Sneak off");
+    }
+
+    // Many players sneak with a side button. Sneak hands the key back as the player holds it.
+    private void sneakOnSideButton(Rig rig) {
+        rig.act(mc -> rebind(mc.options.keyShift, InputConstants.Type.MOUSE.getOrCreate(SIDE_BUTTON)));
+        try {
+            rig.controls().holdMouse(SIDE_BUTTON);
+            rig.client().enable("Sneak");
+            rig.ticks(TAP_TICKS * 5);
+            rig.client().disable("Sneak");
+            rig.ticks(TAP_TICKS * 5);
+            rig.expect(rig.world().holds("sneaking"), "Sneak went off and lifted the sneak a side button still holds");
+        } finally {
+            rig.controls().releaseMouse(SIDE_BUTTON);
+            rig.act(mc -> rebind(mc.options.keyShift, mc.options.keyShift.getDefaultKey()));
+        }
+    }
+
+    private static void rebind(KeyMapping mapping, InputConstants.Key key) {
+        mapping.setKey(key);
+        KeyMapping.resetMapping();
     }
 
     private void pit(Rig rig) {

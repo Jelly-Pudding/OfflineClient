@@ -10,6 +10,7 @@ import com.jellypudding.offlineclient.rig.suite.Motion.Moved;
 import com.jellypudding.offlineclient.setting.ActionSetting;
 import com.jellypudding.offlineclient.util.MapPicture;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,6 +54,7 @@ public final class WorldSuite implements Suite {
     private static final int LONG_BREAK = 200;
     private static final int DIAMONDS = 5;
     private static final double LOOKED_AWAY = 8;
+    private static final float SKY = -90;
     private static final double ENDER_EYES = 2.55;
     private static final Pattern SQUARE = Pattern.compile("to (-?[0-9]+) (-?[0-9]+)");
     private static final String CARTOGRAPHY_TABLE = "cartography_table";
@@ -85,6 +87,7 @@ public final class WorldSuite implements Suite {
     private Map<String, Case.Body> plays() {
         Map<String, Case.Body> plays = new LinkedHashMap<>();
         plays.put("Nuker breaks the blocks around you", this::nuker);
+        plays.put("Nuker breaks them after a click that was let go under a screen", this::nukerAfterHeldClick);
         plays.put("Scaffold lays a floor under you over a drop", this::scaffold);
         plays.put("Tunneller digs through a wall", this::tunneller);
         plays.put("VeinMiner mines the whole vein", this::veinMiner);
@@ -141,6 +144,19 @@ public final class WorldSuite implements Suite {
         int took = Props.await(rig, "the three blocks to break", WORK_TICKS,
             () -> blocks.stream().allMatch(pos -> Props.is(rig, pos, AIR)));
         rig.note("Three blocks of dirt were gone after about " + took + " ticks");
+    }
+
+    // The game hears no release of a button under a screen. Nuker waits whilst attack is held
+    // and must not take it for held ever after.
+    private void nukerAfterHeldClick(Rig rig) {
+        // A click at the sky breaks nothing.
+        rig.controls().look(0, SKY);
+        rig.controls().holdMouse(ATTACK);
+        rig.ticks(2);
+        rig.act(mc -> mc.gui.setScreen(new ChatScreen("", false)));
+        rig.controls().releaseMouse(ATTACK);
+        rig.act(mc -> mc.gui.setScreen(null));
+        nuker(rig);
     }
 
     private void scaffold(Rig rig) {

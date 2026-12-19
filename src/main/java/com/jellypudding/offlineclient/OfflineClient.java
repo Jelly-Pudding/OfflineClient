@@ -34,6 +34,7 @@ import com.jellypudding.offlineclient.util.TickRate;
 import com.jellypudding.offlineclient.util.Totems;
 import com.jellypudding.offlineclient.util.UseBudget;
 import com.jellypudding.offlineclient.util.UseClick;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +43,10 @@ public enum OfflineClient {
     INSTANCE;
 
     public static final String NAME = "OfflineClient";
-    public static final String VERSION = "0.22.0";
+    private static final String ID = "offlineclient";
+    // The build writes the version of gradle.properties into the mod file.
+    public static final String VERSION = FabricLoader.getInstance().getModContainer(ID).orElseThrow()
+        .getMetadata().getVersion().getFriendlyString();
     public static final String SERVER_NAME = "minecraftoffline.net";
 
     // Read again in init. A class that loads before the game is built would keep a null.

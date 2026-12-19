@@ -67,7 +67,7 @@ public final class Highways extends Module {
         if (rings.isOn()) {
             int color = ringColor.getColor();
             for (double distance : ringDistances()) {
-                drawRing(batch, distance, feet.y, color);
+                FarShapes.square(batch, -distance, -distance, distance, distance, feet.y, color);
             }
         }
     }
@@ -78,15 +78,6 @@ public final class Highways extends Module {
             Vec3 nearest = road.along(road.ahead(feet.x, feet.z), feet.y);
             FarShapes.ray(batch, new Bearing(nearest.x, nearest.z, yaw), feet.y, color);
             FarShapes.ray(batch, new Bearing(nearest.x, nearest.z, yaw + Math.PI), feet.y, color);
-        }
-    }
-
-    private static void drawRing(DrawBatch batch, double distance, double y, int color) {
-        double[] xs = {-distance, distance, distance, -distance};
-        double[] zs = {-distance, -distance, distance, distance};
-        for (int i = 0; i < xs.length; i++) {
-            int next = (i + 1) % xs.length;
-            FarShapes.line(batch, new Vec3(xs[i], y, zs[i]), new Vec3(xs[next], y, zs[next]), color);
         }
     }
 

@@ -62,7 +62,7 @@ server=C:/path/to/a/paper/server
 guard=NameOfAnAntiCheatPlugin
 ```
 
-`server` is the folder of a Paper server for the game version the client is built for. The rig never writes there. It copies the jar and its libraries to `build/rig-server` and runs the copy in offline mode on `127.0.0.1` with a fresh flat world. No account logs in. The copy runs no plugin but the rig's own. Every suite but Guard plays on a server with no anti cheat at all.
+`server` is the folder of a Paper server for the game version the client is built for. Its newest Paper jar must have run there once. The rig never writes there. It copies the jar and its libraries to `build/rig-server` and runs the copy in offline mode on `127.0.0.1` with a fresh flat world. No account logs in. The copy runs no plugin but the rig's own. Every suite but Guard plays on a server with no anti cheat at all.
 
 `guard` may be left out. It names anti cheats split by commas and the Guard suite plays once under each on a server of its own. A name is the start of the jar's file name. The jar is looked for among the plugins of your server and in `testing/plugins`.
 

@@ -203,16 +203,9 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer implements I
         }
     }
 
-    @Inject(method = "shouldStopRunSprinting()Z", at = @At("HEAD"), cancellable = true)
-    private void onShouldStopRunSprinting(CallbackInfoReturnable<Boolean> cir) {
-        Sprint sprint = Modules.get(Sprint.class);
-        if (sprint != null && sprint.rage()) {
-            cir.setReturnValue(!sprint.rageWantsSprint((LocalPlayer) (Object) this));
-        }
-    }
-
-    @Inject(method = "shouldStopSwimSprinting()Z", at = @At("HEAD"), cancellable = true)
-    private void onShouldStopSwimSprinting(CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = {"shouldStopRunSprinting()Z", "shouldStopSwimSprinting()Z"}, at = @At("HEAD"),
+        cancellable = true)
+    private void onShouldStopSprinting(CallbackInfoReturnable<Boolean> cir) {
         Sprint sprint = Modules.get(Sprint.class);
         if (sprint != null && sprint.rage()) {
             cir.setReturnValue(!sprint.rageWantsSprint((LocalPlayer) (Object) this));

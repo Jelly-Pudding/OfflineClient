@@ -10,6 +10,7 @@ import com.jellypudding.offlineclient.rig.duo.LocalServices;
 import com.jellypudding.offlineclient.rig.duo.PaperServer;
 import com.jellypudding.offlineclient.rig.duo.Partner;
 import com.jellypudding.offlineclient.rig.mixin.ChatComponentAccessor;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 
@@ -252,7 +253,6 @@ public final class OnlineSuite implements Suite {
             partnerSays(rig, duo, heard, "signed and marked");
             rig.client().set(BETTER_CHAT, MARK_REPORTABLE, "off");
             partnerSays(rig, duo, heard, "signed and plain");
-            rig.ticks(SEEN_TICKS);
         } finally {
             duo.partnerRejoin();
         }
@@ -270,15 +270,24 @@ public final class OnlineSuite implements Suite {
     // What stands beside a line of the chat. A mark of the client is told by its own words.
     private static String markOf(Rig rig, String line) {
         return rig.ask(mc -> {
-            for (GuiMessage message : ((ChatComponentAccessor) mc.gui.hud.getChat()).rigMessages()) {
-                if (message.content().getString().contains(line)) {
-                    GuiMessageTag tag = message.tag();
-                    return tag == null ? NO_MARK : tag.equals(GuiMessageTag.chatNotSecure()) ? UNSIGNED_MARK
-                        : tag.text().getString();
-                }
+            GuiMessage message = shown(mc, line);
+            if (message == null) {
+                return NO_LINE;
             }
-            return NO_LINE;
+            GuiMessageTag tag = message.tag();
+            return tag == null ? NO_MARK : tag.equals(GuiMessageTag.chatNotSecure()) ? UNSIGNED_MARK
+                : tag.text().getString();
         });
+    }
+
+    // Null until the chat of the test player holds the line.
+    private static GuiMessage shown(Minecraft mc, String line) {
+        for (GuiMessage message : ((ChatComponentAccessor) mc.gui.hud.getChat()).rigMessages()) {
+            if (message.content().getString().contains(line)) {
+                return message;
+            }
+        }
+        return null;
     }
 
     // The stand in allows usage reports. The game posts one for every world it joins.
@@ -348,10 +357,13 @@ public final class OnlineSuite implements Suite {
             + strangers());
     }
 
+    // The server hears a line before the test player is shown it. A case that went straight on
+    // would act on a chat the line has not reached yet.
     private static void partnerSays(Rig rig, Duo duo, int heard, String line) {
         duo.partner().ask("chat", line);
         rig.expect(hearsFrom(rig, duo, heard, Partner.NAME, line, ANSWER_TICKS), "The server never heard " + line
             + " from the second player. The stand in was asked for " + strangers());
+        rig.until("the test player to be shown " + line, ANSWER_TICKS, mc -> shown(mc, line) != null);
     }
 
     private static boolean hears(Rig rig, Duo duo, int from, String line) {

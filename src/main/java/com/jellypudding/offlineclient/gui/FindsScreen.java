@@ -61,11 +61,6 @@ public final class FindsScreen extends ListWindow {
         public String help() {
             return help;
         }
-
-        @Override
-        public boolean warns() {
-            return false;
-        }
     }
 
     private static final int SORT_WIDTH = 72;

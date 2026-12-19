@@ -193,11 +193,6 @@ public final class ChunkBorders extends Module {
     }
 
     private static void drawSquare(DrawBatch batch, int x, int z, int size, double y, int color) {
-        double[] xs = {x, x + size, x + size, x};
-        double[] zs = {z, z, z + size, z + size};
-        for (int i = 0; i < xs.length; i++) {
-            int next = (i + 1) % xs.length;
-            FarShapes.line(batch, new Vec3(xs[i], y, zs[i]), new Vec3(xs[next], y, zs[next]), color);
-        }
+        FarShapes.square(batch, x, z, x + size, z + size, y, color);
     }
 }

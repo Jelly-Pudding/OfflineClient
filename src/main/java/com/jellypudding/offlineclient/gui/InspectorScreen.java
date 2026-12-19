@@ -83,11 +83,6 @@ public final class InspectorScreen extends ListWindow {
         public String help() {
             return help;
         }
-
-        @Override
-        public boolean warns() {
-            return false;
-        }
     }
 
     private record Use(String copied, BlockPos spot, String message) {

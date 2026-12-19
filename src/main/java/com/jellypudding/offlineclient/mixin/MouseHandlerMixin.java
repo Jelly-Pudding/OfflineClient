@@ -103,7 +103,9 @@ public abstract class MouseHandlerMixin {
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/KeyMapping;set(Lcom/mojang/blaze3d/platform/InputConstants$Key;Z)V"))
     private void onGameButton(InputConstants.Key key, boolean down, Operation<Void> original) {
-        InputUtil.trackGameButton(key.getValue(), down);
+        if (down) {
+            InputUtil.trackGamePress(key.getValue());
+        }
         original.call(key, down);
     }
 

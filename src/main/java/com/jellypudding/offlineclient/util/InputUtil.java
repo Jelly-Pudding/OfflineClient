@@ -76,20 +76,24 @@ public final class InputUtil {
         return mapping.matches(input.gameKey());
     }
 
-    // Every press and release of a mouse button comes through here.
+    // Every press and release of a mouse button comes through here. A release ends a hold of the
+    // game's own controls as well. They hear none under a screen.
     public static void trackButton(int button, boolean down) {
         if (button > 0) {
             HELD_BUTTONS.set(button, down);
+            if (!down) {
+                GAME_BUTTONS.clear(button);
+            }
         }
         if (down) {
             buttonPresses++;
         }
     }
 
-    // A press or release the game takes for its own controls. It takes none under a screen.
-    public static void trackGameButton(int button, boolean down) {
-        if (isLeft(button) || isRight(button) || isMiddle(button)) {
-            GAME_BUTTONS.set(button, down);
+    // A press the game takes for its own controls. It takes none under a screen.
+    public static void trackGamePress(int button) {
+        if (button > 0) {
+            GAME_BUTTONS.set(button);
         }
     }
 
@@ -114,6 +118,7 @@ public final class InputUtil {
     // A button let go outside the window sends no release. Without the window none is held.
     public static void releaseButtons() {
         HELD_BUTTONS.clear();
+        GAME_BUTTONS.clear();
     }
 
     // Use and attack are toggles under the accessibility options where setting them down flips them

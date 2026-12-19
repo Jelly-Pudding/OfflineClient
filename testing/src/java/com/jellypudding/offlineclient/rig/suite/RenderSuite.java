@@ -11,6 +11,7 @@ import com.jellypudding.offlineclient.rig.core.Stage;
 import com.jellypudding.offlineclient.rig.core.World;
 import com.jellypudding.offlineclient.util.Modules;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -95,6 +96,8 @@ public final class RenderSuite implements Suite {
     private static final String CALF = "{NoAI:1b,PersistenceRequired:1b,Age:-24000}";
     private static final String TIMES = "\u00d7";
     private static final int VIEW_TICKS = 4;
+    // Wider than the game lets its own effects take the view.
+    private static final int WIDE_FOV = (int) Camera.MAX_FOV + 15;
     private static final String FAINT = "40";
     // The ground alone fills far more of the picture than this.
     private static final double GROUND = 0.1;
@@ -178,6 +181,7 @@ public final class RenderSuite implements Suite {
         plays.put("Breadcrumbs draws the way you came", this::breadcrumbs);
         plays.put("Trail leaves particles where you walk", this::trail);
         plays.put("NoHurtCam keeps the view level when you are hurt", this::noHurtCam);
+        plays.put("A view the fov command sets wider than the game's own cap stands", this::wideFov);
         plays.put("DamageNumbers draws a number over a mob that is hurt", this::damageNumbers);
         plays.put("Marker draws the box you add with its key", this::marker);
         plays.put("XRay draws the blocks it hides faintly once it has an opacity", this::faintBlocks);
@@ -508,6 +512,18 @@ public final class RenderSuite implements Suite {
         rig.world().command("damage " + rig.world().player() + " 1");
         rig.ticks(HURT_TICKS);
         return rig.frames().shot("NoHurtCam " + name);
+    }
+
+    private void wideFov(Rig rig) {
+        try {
+            rig.client().command("fov " + WIDE_FOV);
+            rig.ticks(VIEW_TICKS);
+            float seen = rig.ask(mc -> mc.gameRenderer.mainCamera().getFov());
+            rig.note("The view is " + seen + " degrees wide after fov " + WIDE_FOV);
+            rig.expect(seen > WIDE_FOV - 0.5, "The game cut the view to " + seen + " degrees");
+        } finally {
+            rig.client().command("fov reset");
+        }
     }
 
     // The mob flashes red when it is hurt whatever is on. Every picture is taken the same few

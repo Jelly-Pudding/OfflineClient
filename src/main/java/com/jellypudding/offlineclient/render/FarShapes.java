@@ -52,6 +52,16 @@ public final class FarShapes {
         batch.line(pullIn(from), pullIn(to), color, true);
     }
 
+    public static void square(DrawBatch batch, double minX, double minZ, double maxX, double maxZ, double y,
+                              int color) {
+        double[] xs = {minX, maxX, maxX, minX};
+        double[] zs = {minZ, minZ, maxZ, maxZ};
+        for (int i = 0; i < xs.length; i++) {
+            int next = (i + 1) % xs.length;
+            line(batch, new Vec3(xs[i], y, zs[i]), new Vec3(xs[next], y, zs[next]), color);
+        }
+    }
+
     public static void ray(DrawBatch batch, Bearing bearing, double ground, int color) {
         double y = ground + RAY_LIFT;
         line(batch, bearing.along(0, y), bearing.along(HORIZON, y), color);

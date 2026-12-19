@@ -46,6 +46,7 @@ public final class RigMain implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        Watchdog.testsBegan();
         Rig rig = new Rig(context, RigConfig.out(), RigConfig.filter(), RigConfig.control());
         int[] size = rig.ask(mc -> new int[] {mc.getWindow().getWidth(), mc.getWindow().getHeight()});
         rig.act(mc -> {
