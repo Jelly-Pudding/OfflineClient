@@ -178,7 +178,7 @@ public abstract class PanelFrame {
         int limit = viewHeight > 0 ? viewHeight + openHeight() : full;
         if (viewHeight <= 0 && floor > 0) {
             limit = floor - y - chrome;
-            limit -= limit % GuiTheme.ROW_HEIGHT;
+            limit -= limit % GuiTheme.rowHeight();
         }
         if (screenHeight > 0) {
             limit = Math.min(limit, screenHeight - y - chrome);
@@ -265,7 +265,7 @@ public abstract class PanelFrame {
     public final void render(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         int total = getTotalHeight();
         RenderUtil.roundedOutline(context, x - 1, y - 1, x + width + 1, y + total + 1,
-            GuiTheme.CORNER + 1, GuiTheme.outline());
+            GuiTheme.corner() + 1, GuiTheme.outline());
         context.guiRenderState.up();
         renderGrabBands(context, mouseX, mouseY, total);
         renderHeader(context, mouseX, mouseY);
@@ -277,7 +277,7 @@ public abstract class PanelFrame {
     }
 
     private void renderGrabBands(GuiGraphicsExtractor context, int mouseX, int mouseY, int total) {
-        int corner = GuiTheme.CORNER;
+        int corner = GuiTheme.corner();
         int hot = GuiTheme.accent();
         if (sizeLeft || nearLeft(mouseX, mouseY)) {
             context.fill(x - 1, y - 1 + corner, x, y + total + 1 - corner, hot);
@@ -305,7 +305,7 @@ public abstract class PanelFrame {
     static void renderBand(GuiGraphicsExtractor context, Font font, String title, int x, int y, int width,
                            int marks, boolean shut) {
         int h = GuiTheme.HEADER_HEIGHT;
-        RenderUtil.roundedRect(context, x, y, x + width, y + h, GuiTheme.CORNER, GuiTheme.bgHeader(), true, shut);
+        RenderUtil.roundedRect(context, x, y, x + width, y + h, GuiTheme.corner(), GuiTheme.bgHeader(), true, shut);
         context.guiRenderState.up();
         int ruleTop = y + h - (shut ? 2 * RULE : RULE);
         int inset = shut ? 1 : 0;
@@ -348,7 +348,7 @@ public abstract class PanelFrame {
         int view = viewportHeight();
 
         RenderUtil.roundedRect(context, x, viewTop, x + width, viewTop + view + RIM + footerHeight(),
-            GuiTheme.CORNER, GuiTheme.bgPanel(), false, true);
+            GuiTheme.corner(), GuiTheme.bgPanel(), false, true);
         context.guiRenderState.up();
         if (view <= 0) {
             return;

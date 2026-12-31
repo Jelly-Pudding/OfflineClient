@@ -47,6 +47,7 @@ import com.jellypudding.offlineclient.render.ClientFonts;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.Defaults;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
+import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.Setting;
 import com.jellypudding.offlineclient.util.ChatUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -62,6 +63,30 @@ import java.util.List;
 public final class HudModule extends Module {
 
     private final HudManager manager = new HudManager();
+    private final BoolSetting lockLayout = new BoolSetting("Lock layout",
+        "Protects HUD positions and sizes from mouse and arrow edits on the canvas.", false);
+    private final BoolSetting guides = new BoolSetting("Alignment guides",
+        "Draws guide lines while moving HUD elements.", true);
+    private final NumberSetting snapDistance = new NumberSetting("Snap distance",
+        "Distance at which elements snap together. Zero lets them move freely.", 4, 0, 16, 1, " px").max(16);
+    private final NumberSetting nudge = new NumberSetting("Shift nudge",
+        "Distance to move with Shift and an arrow key.", 10, 1, 50, 1, " px").max(50);
+
+    public boolean layoutLocked() {
+        return lockLayout.isOn();
+    }
+
+    public boolean showGuides() {
+        return guides.isOn();
+    }
+
+    public int snapPixels() {
+        return snapDistance.getInt();
+    }
+
+    public int nudgePixels() {
+        return nudge.getInt();
+    }
     private final Families families = new Families(manager, new Teller());
     private final BoolSetting textShadow = new BoolSetting("Text shadow",
         "Draws a shadow behind all overlay text.", true);
@@ -118,7 +143,7 @@ public final class HudModule extends Module {
     public HudModule() {
         super("HUD", "The overlay you see whilst playing which you lay out with .hud edit along with the game's"
             + " own bars.", Category.MISC);
-        addSettings(textShadow, hideInMenus, hideInDebug, overlayKey);
+        addSettings(textShadow, hideInMenus, hideInDebug, overlayKey, lockLayout, guides, snapDistance, nudge);
         addSettings(smoothFont);
         watch(keys);
         add(new WatermarkElement(), new ModuleListElement(), new ModuleStatusElement(), new InfoBarElement(),

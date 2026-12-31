@@ -312,7 +312,7 @@ public final class WaypointsScreen extends ListWindow {
         int h = contentHeight();
         int total = editHeight();
         editScroll.update(mouseY, total, h);
-        RenderUtil.roundedRect(context, x, top, x + w, top + h, GuiTheme.CORNER, GuiTheme.bgPanel());
+        RenderUtil.roundedRect(context, x, top, x + w, top + h, GuiTheme.corner(), GuiTheme.bgPanel());
         context.guiRenderState.up();
 
         int rowW = editWidth();

@@ -17,7 +17,7 @@ final class GuiSources {
             case WAYPOINTS -> new WaypointsTab();
             case NAMES -> new NamesTab();
             case PROXIES -> new ProxiesTab();
-            case HUD -> null;
+            case HUD, STUDIO -> null;
             case PROFILES -> new ProfilesTab(beforeSave, afterLoad);
         };
     }

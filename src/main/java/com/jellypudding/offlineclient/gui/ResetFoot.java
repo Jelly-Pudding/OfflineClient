@@ -1,6 +1,7 @@
 package com.jellypudding.offlineclient.gui;
 
 import com.jellypudding.offlineclient.hud.HudElement;
+import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.Defaults;
 import com.jellypudding.offlineclient.util.Armed;
 import com.jellypudding.offlineclient.util.ChatUtil;
@@ -107,6 +108,9 @@ final class ResetFoot {
     }
 
     static boolean shows(SettingBlock block, State state) {
+        if (block.owner() instanceof Module && block.bind() == null) {
+            return false;
+        }
         return state != State.ABSENT || SettingsCopy.holds(block);
     }
 

@@ -80,9 +80,9 @@ public final class ModuleRow {
 
     public int getHeight(int rowWidth) {
         if (!expanded) {
-            return GuiTheme.ROW_HEIGHT;
+            return GuiTheme.rowHeight();
         }
-        return GuiTheme.ROW_HEIGHT + SettingWidget.blockHeight(SettingBlock.of(module), blockWidth(rowWidth), host);
+        return GuiTheme.rowHeight() + SettingWidget.blockHeight(SettingBlock.of(module), blockWidth(rowWidth), host);
     }
 
     private void place(int x, int y, int width, int mouseX, int mouseY, boolean hoverAllowed) {
@@ -92,21 +92,21 @@ public final class ModuleRow {
         this.hoverActive = hoverAllowed;
         this.placed = true;
         fadeHover(hoverAllowed
-            && SettingWidget.isOver(mouseX, mouseY, x, y, width, GuiTheme.ROW_HEIGHT));
+            && SettingWidget.isOver(mouseX, mouseY, x, y, width, GuiTheme.rowHeight()));
     }
 
     private void render(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         Font font = ClientFonts.gui();
         int w = width;
         // The last pixel of the row pitch is the rule between rows.
-        int h = GuiTheme.ROW_HEIGHT - 1;
+        int h = GuiTheme.rowHeight() - 1;
 
         boolean hovered = hoverActive
-            && SettingWidget.isOver(mouseX, mouseY, x, y, w, GuiTheme.ROW_HEIGHT);
+            && SettingWidget.isOver(mouseX, mouseY, x, y, w, GuiTheme.rowHeight());
 
         boolean on = module.isEnabled();
         context.fill(x, y, x + w, y + h, GuiTheme.rowFill(on, hoverFade));
-        context.fill(x, y + h, x + w, y + GuiTheme.ROW_HEIGHT, GuiTheme.RULE);
+        context.fill(x, y + h, x + w, y + GuiTheme.rowHeight(), GuiTheme.RULE);
 
         context.guiRenderState.up();
         if (on) {
@@ -142,7 +142,7 @@ public final class ModuleRow {
         if (expanded) {
             int blockW = blockWidth(w);
             drag.follow(SettingWidget.blockContentX(x), SettingWidget.blockContentWidth(blockW), mouseX, mouseY);
-            SettingWidget.renderBlock(context, block, x, y + GuiTheme.ROW_HEIGHT, blockW,
+            SettingWidget.renderBlock(context, block, x, y + GuiTheme.rowHeight(), blockW,
                 mouseX, mouseY, hoverActive, host);
         }
     }
@@ -171,7 +171,7 @@ public final class ModuleRow {
         long now = System.currentTimeMillis();
         float delta = lastFrame == 0 ? 0.05f : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
-        float step = delta * 9f;
+        float step = GuiTheme.hoverStep(delta);
         hoverFade = hovered ? Math.min(1f, hoverFade + step) : Math.max(0f, hoverFade - step);
     }
 
@@ -197,7 +197,7 @@ public final class ModuleRow {
         if (!placed) {
             return false;
         }
-        if (SettingWidget.isOver(mx, my, x, y, width, GuiTheme.ROW_HEIGHT)) {
+        if (SettingWidget.isOver(mx, my, x, y, width, GuiTheme.rowHeight())) {
             clickModule(module, button, mx >= starX() && mx < starX() + STAR_ZONE, mx >= x + width - ARROW_ZONE,
                 () -> expanded = !expanded);
             return true;
@@ -205,7 +205,7 @@ public final class ModuleRow {
         if (!expanded) {
             return false;
         }
-        return SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, y + GuiTheme.ROW_HEIGHT,
+        return SettingWidget.clickBlock(SettingBlock.of(module), mx, my, x, y + GuiTheme.rowHeight(),
             blockWidth(width), button, host, drag);
     }
 

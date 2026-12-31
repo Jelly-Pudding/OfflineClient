@@ -6,6 +6,7 @@ import com.jellypudding.offlineclient.module.Category;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.EnumSetting;
+import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.util.BlockUtil;
 import com.jellypudding.offlineclient.util.Cooldowns;
 import com.jellypudding.offlineclient.util.FaceMode;
@@ -35,11 +36,11 @@ import java.util.Map;
 
 public final class AutoDoors extends Module {
 
-    private static final double LOOK_AHEAD = 1;
-
-    private static final int CLICK_COOLDOWN = 10;
-
-    private static final double CLEARANCE = 0.5;
+    private final NumberSetting lookAhead = new NumberSetting("Look ahead",
+        "Distance ahead of the player to check.", 1, 0.25, 2, 0.25, " blocks").max(2);
+    private final NumberSetting cooldown = new NumberSetting("Click cooldown",
+        "Local wait before using the same door again. 20 ticks is about a second.",
+        10, 0, 100, 1, " ticks").max(100);
 
     private static final int SWITCH_REACH = 2;
 
@@ -53,17 +54,21 @@ public final class AutoDoors extends Module {
         "Opens an iron door or trapdoor in your way with the button or lever beside it.", false);
     private final BoolSetting closeBehind = new BoolSetting("Close behind",
         "Shuts everything it opened once you are through. A button lets its door shut by itself.", true);
+    private final NumberSetting clearance = new NumberSetting("Clearance",
+        "Distance to leave before closing behind you.", 0.5, 0, 2, 0.1, " blocks")
+        .max(2).under(closeBehind);
     private final EnumSetting<FaceMode> face = FaceMode.setting(FaceMode.SERVER);
 
     // Whether each block the module moved was open before. The lower half stands for a whole door.
     private final Map<BlockPos, Boolean> moved = new HashMap<>();
     private final Cooldowns<BlockPos> clicked = new Cooldowns<>();
+    private BlockPos lastDoor;
     private final WorldWatch world = new WorldWatch();
 
     public AutoDoors() {
         super("AutoDoors", "Opens doors and gates in your way and shuts them behind you.",
             Category.PLAYER);
-        addSettings(doors, gates, trapdoors, ironDoors, closeBehind, face);
+        addSettings(doors, gates, trapdoors, ironDoors, closeBehind, clearance, lookAhead, cooldown, face);
         searchTags("door", "gate", "trapdoor", "open", "iron door", "button", "lever");
     }
 
@@ -74,6 +79,13 @@ public final class AutoDoors extends Module {
         world.accept();
     }
 
+    @Override
+    protected void onDisable() {
+        lastDoor = null;
+        clicked.clear();
+        moved.clear();
+    }
+
     @Subscribe
     private void onTick(TickEvent event) {
         if (Hands.tied()) {
@@ -81,6 +93,7 @@ public final class AutoDoors extends Module {
         }
         boolean respawned = clicked.tick();
         if (world.changed() || respawned) {
+            clicked.clear();
             moved.clear();
         }
         // A door click takes no slot. ShulkerPacker sets down and opens a box with clicks and turns
@@ -103,7 +116,7 @@ public final class AutoDoors extends Module {
     private AABB path(Vec3 heading) {
         AABB box = mc.player.getBoundingBox();
         AABB body = new AABB(box.minX, box.minY + mc.player.maxUpStep(), box.minZ, box.maxX, box.maxY, box.maxZ);
-        return body.expandTowards(heading.x * LOOK_AHEAD, 0, heading.z * LOOK_AHEAD);
+        return body.expandTowards(heading.x * lookAhead.getValue(), 0, heading.z * lookAhead.getValue());
     }
 
     private boolean openAhead(AABB path, Vec3 heading) {
@@ -131,7 +144,7 @@ public final class AutoDoors extends Module {
 
     // A block whose click is still held may not show the server's answer yet and is kept.
     private void shutBehind(AABB path) {
-        AABB body = mc.player.getBoundingBox().inflate(CLEARANCE);
+        AABB body = mc.player.getBoundingBox().inflate(clearance.getValue());
         Iterator<Map.Entry<BlockPos, Boolean>> entries = moved.entrySet().iterator();
         while (entries.hasNext()) {
             Map.Entry<BlockPos, Boolean> entry = entries.next();
@@ -172,12 +185,19 @@ public final class AutoDoors extends Module {
     // second click would put the lever back and the door would look as if it never opened.
     private void click(BlockPos pos, BlockPos key) {
         boolean lever = BlockUtil.state(pos).getBlock() instanceof LeverBlock;
-        int hold = lever ? Math.max(CLICK_COOLDOWN, ServerInfo.answerTicks()) : CLICK_COOLDOWN;
+        int hold = lever ? Math.max(cooldown.getInt(), ServerInfo.answerTicks()) : cooldown.getInt();
+        lastDoor = key;
         clicked.put(key, hold);
         if (lever) {
             clicked.put(pos, hold);
         }
         BlockUtil.interact(pos, face.getValue());
+    }
+
+    public String timing() {
+        int remaining = lastDoor == null ? 0 : clicked.remaining(lastDoor);
+        String delay = cooldown.getInt() + " ticks (~" + cooldown.getInt() / 20.0 + " s)";
+        return "Local delay " + delay + (remaining == 0 ? "" : "   /   Last door held for " + remaining + " more ticks");
     }
 
     private boolean handles(BlockState state) {

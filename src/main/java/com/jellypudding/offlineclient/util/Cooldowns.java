@@ -30,6 +30,10 @@ public final class Cooldowns<K> {
         until.put(key, clock() + ticks);
     }
 
+    public int remaining(K key) {
+        return Math.max(0, until.getOrDefault(key, lastTick) - lastTick);
+    }
+
     public boolean contains(K key) {
         return until.containsKey(key);
     }

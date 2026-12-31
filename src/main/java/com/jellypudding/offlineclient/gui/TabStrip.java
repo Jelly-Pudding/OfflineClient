@@ -19,7 +19,8 @@ public final class TabStrip {
         NAMES("Names"),
         PROXIES("Proxies"),
         HUD("HUD"),
-        PROFILES("Profiles");
+        PROFILES("Profiles"),
+        STUDIO("Studio");
 
         private final String label;
         private final BoolSetting setting;
@@ -114,7 +115,7 @@ public final class TabStrip {
         int right = last.x() + last.width();
         int base = TOP + HEIGHT;
 
-        RenderUtil.roundedRect(context, left, TOP, right, base, GuiTheme.CORNER,
+        RenderUtil.roundedRect(context, left, TOP, right, base, GuiTheme.corner(),
             GuiTheme.bgHeader(), true, false);
         context.fill(left, base, right, base + UNDERLINE, GuiTheme.edge());
         context.guiRenderState.up();
@@ -125,7 +126,7 @@ public final class TabStrip {
                 slot.width(), HEIGHT);
             if (on || hovered) {
                 RenderUtil.roundedRect(context, slot.x(), TOP, slot.x() + slot.width(), base,
-                    GuiTheme.CORNER, on ? GuiTheme.accentOn(GuiTheme.bgHeader(), 0.5f)
+                    GuiTheme.corner(), on ? GuiTheme.accentOn(GuiTheme.bgHeader(), 0.5f)
                         : GuiTheme.bgRowHover(), true, false);
                 context.guiRenderState.up();
             }

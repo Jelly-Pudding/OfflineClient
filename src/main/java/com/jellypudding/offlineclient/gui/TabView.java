@@ -174,7 +174,7 @@ public final class TabView {
     private int rowsHeight() {
         int count = entries().size();
         return count == 0 ? EMPTY_HEIGHT + Math.max(0, emptyLines().size() - 1) * LINE
-            : count * GuiTheme.ROW_HEIGHT;
+            : count * GuiTheme.rowHeight();
     }
 
     private int contentHeight() {
@@ -330,7 +330,7 @@ public final class TabView {
         scrollBar.update(mouseY, full, view);
 
         RenderUtil.roundedBorderedRect(context, left, top, left + wide, top + drawn,
-            GuiTheme.CORNER + 1, GuiTheme.bgPanel(), GuiTheme.outline());
+            GuiTheme.corner() + 1, GuiTheme.bgPanel(), GuiTheme.outline());
         context.guiRenderState.up();
         renderGrabBands(context, mouseX, mouseY);
 
@@ -373,7 +373,7 @@ public final class TabView {
         }
         int rowY = contentTop;
         for (Entry entry : rows) {
-            int h = GuiTheme.ROW_HEIGHT;
+            int h = GuiTheme.rowHeight();
             if (rowY + h > viewTop && rowY < viewTop + view) {
                 renderRow(context, font, entry, rowX, rowY, rowW, mouseX, mouseY, inView);
             }
@@ -400,7 +400,7 @@ public final class TabView {
                 String shown = SettingWidget.trimEnd(font, example, hintRoom() - CHIP_PAD * 2);
                 int w = font.width(shown) + CHIP_PAD * 2;
                 boolean over = inView && SettingWidget.isOver(mouseX, mouseY, x, y, w, CHIP_HEIGHT);
-                RenderUtil.roundedRect(context, x, y, x + w, y + CHIP_HEIGHT, GuiTheme.CORNER - 1,
+                RenderUtil.roundedRect(context, x, y, x + w, y + CHIP_HEIGHT, GuiTheme.corner() - 1,
                     over ? GuiTheme.bgRowHover() : GuiTheme.bgSetting());
                 context.guiRenderState.up();
                 context.text(font, shown, x + CHIP_PAD, GuiTheme.textY(y, CHIP_HEIGHT),
@@ -436,7 +436,7 @@ public final class TabView {
 
     private void renderRow(GuiGraphicsExtractor context, Font font, Entry entry, int rowX,
                            int rowY, int rowW, int mouseX, int mouseY, boolean inView) {
-        int h = GuiTheme.ROW_HEIGHT;
+        int h = GuiTheme.rowHeight();
         boolean hovered = inView && SettingWidget.isOver(mouseX, mouseY, rowX, rowY, rowW, h);
         context.fill(rowX, rowY, rowX + rowW, rowY + h - 1,
             hovered ? GuiTheme.bgRowHover() : GuiTheme.bgRow());
@@ -564,7 +564,7 @@ public final class TabView {
         Font font = ClientFonts.gui();
         int rowY = viewTop - scrollBar.getOffset();
         for (Entry entry : entries()) {
-            int h = GuiTheme.ROW_HEIGHT;
+            int h = GuiTheme.rowHeight();
             if (SettingWidget.isOver(mx, my, rowX, rowY, rowW, h)) {
                 int detailWidth = detailWidth(font, fitted(font, entry.detail(), rowW));
                 int detailX = rowX + rowW - DROP_ZONE - detailWidth;

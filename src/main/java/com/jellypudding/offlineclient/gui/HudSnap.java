@@ -1,6 +1,8 @@
 package com.jellypudding.offlineclient.gui;
 
 import com.jellypudding.offlineclient.hud.Box;
+import com.jellypudding.offlineclient.modules.misc.HudModule;
+import com.jellypudding.offlineclient.util.Modules;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
@@ -8,8 +10,6 @@ import java.util.List;
 
 // A piece lines up with the side of the screen it sits in and switches side at the thirds.
 final class HudSnap {
-
-    static final int REACH = 4;
 
     private static final int THIRDS = 3;
     private static final int THIRD_LINE = 0x40FFFFFF;
@@ -101,7 +101,7 @@ final class HudSnap {
             stops.add(new Stop(start - size, Part.END));
         }
         Stop best = null;
-        int bestGap = REACH + 1;
+        int bestGap = Modules.get(HudModule.class).snapPixels() + 1;
         for (Stop stop : stops) {
             int gap = Math.abs(edge - stop.at());
             if (gap < bestGap) {

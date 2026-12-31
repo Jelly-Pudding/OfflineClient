@@ -110,6 +110,17 @@ public final class Defaults {
         return remember(name, changedBy(List.of(setting), edit));
     }
 
+    // A drag may write many values. Remember only the distance from press to release.
+    public static Runnable beginEdit(Setting<?> setting) {
+        JsonElement before = setting.toJson().deepCopy();
+        return () -> {
+            JsonElement after = setting.toJson();
+            if (!before.equals(after)) {
+                remember(setting.getName(), new ArrayList<>(List.of(new Entry(setting, before, after))));
+            }
+        };
+    }
+
     private static List<Entry> changedBy(Collection<? extends Setting<?>> scope, Runnable edit) {
         List<JsonElement> before = new ArrayList<>();
         for (Setting<?> setting : scope) {
