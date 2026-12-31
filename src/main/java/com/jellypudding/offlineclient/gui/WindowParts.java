@@ -43,10 +43,10 @@ final class WindowParts {
     }
 
     static void frame(GuiGraphicsExtractor context, int x, int y, int w, int h) {
-        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + h, GuiTheme.CORNER + 2, GuiTheme.bgWindow(),
+        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + h, GuiTheme.corner() + 2, GuiTheme.bgWindow(),
             GuiTheme.edge());
         context.guiRenderState.up();
-        RenderUtil.roundedRect(context, x + 1, y + 1, x + w - 1, y + TITLE_HEIGHT, GuiTheme.CORNER + 1,
+        RenderUtil.roundedRect(context, x + 1, y + 1, x + w - 1, y + TITLE_HEIGHT, GuiTheme.corner() + 1,
             GuiTheme.bgHeader(), true, false);
         context.guiRenderState.up();
         context.fill(x + 1, y + TITLE_HEIGHT - 1, x + w - 1, y + TITLE_HEIGHT + 1, GuiTheme.accent());
@@ -73,7 +73,7 @@ final class WindowParts {
                        String text, int color) {
         int left = x + 1;
         int top = y + h - FOOT_HEIGHT - 1;
-        RenderUtil.roundedRect(context, left, top, left + w - 2, top + FOOT_HEIGHT, GuiTheme.CORNER + 1,
+        RenderUtil.roundedRect(context, left, top, left + w - 2, top + FOOT_HEIGHT, GuiTheme.corner() + 1,
             GuiTheme.bgHeader(), false, true);
         context.fill(left, top, left + w - 2, top + 1, GuiTheme.edge());
         context.guiRenderState.up();
@@ -99,7 +99,7 @@ final class WindowParts {
             boolean selected = i == chosen;
             boolean hovered = SettingWidget.isOver(mouseX, mouseY, x, y, w, h);
             if (selected || hovered) {
-                RenderUtil.roundedRect(context, x, y, x + w, y + h, GuiTheme.CORNER,
+                RenderUtil.roundedRect(context, x, y, x + w, y + h, GuiTheme.corner(),
                     selected ? GuiTheme.accentOn(GuiTheme.bgRow(), 0.35f) : GuiTheme.bgRowHover());
                 context.guiRenderState.up();
             }

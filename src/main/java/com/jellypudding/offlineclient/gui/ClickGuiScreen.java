@@ -389,7 +389,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
     }
 
     private int resultsRoom() {
-        return Math.max(GuiTheme.ROW_HEIGHT + PADDING, viewHeight() - resultsTop() - 8);
+        return Math.max(GuiTheme.rowHeight() + PADDING, viewHeight() - resultsTop() - 8);
     }
 
     private int resultsViewHeight() {
@@ -532,7 +532,7 @@ public final class ClickGuiScreen extends GuiScreenBase {
         int y = resultsTop();
         int box = resultsBoxHeight();
         RenderUtil.roundedBorderedRect(context, x, y, x + searchWidth, y + box,
-            GuiTheme.CORNER + 1, GuiTheme.bgWindow(), GuiTheme.accent());
+            GuiTheme.corner() + 1, GuiTheme.bgWindow(), GuiTheme.accent());
         context.guiRenderState.up();
 
         int rowX = x + 2;
@@ -633,6 +633,11 @@ public final class ClickGuiScreen extends GuiScreenBase {
     }
 
     private void chooseTab(TabStrip.Tab tab) {
+        if (tab == TabStrip.Tab.STUDIO) {
+            saveState();
+            OfflineClient.MC.gui.setScreen(new StudioScreen());
+            return;
+        }
         if (tab == TabStrip.Tab.HUD) {
             HudEditorScreen editor = HudEditorScreen.open();
             if (editor != null) {

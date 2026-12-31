@@ -65,7 +65,7 @@ public final class PeekScreen extends Screen {
         int x = left();
         int y = top();
         RenderUtil.roundedBorderedRect(context, x - PAD, y - TITLE_HEIGHT - PAD, x + gridWidth + PAD,
-            y + gridHeight + PAD, GuiTheme.CORNER, GuiTheme.bgWindow(), GuiTheme.edge());
+            y + gridHeight + PAD, GuiTheme.corner(), GuiTheme.bgWindow(), GuiTheme.edge());
         // A name may come from anyone and is cut to the window.
         context.centeredText(font, Language.getInstance().getVisualOrder(font.substrByWidth(getTitle(), gridWidth)),
             width / 2, y - TITLE_HEIGHT - 1, GuiTheme.text());

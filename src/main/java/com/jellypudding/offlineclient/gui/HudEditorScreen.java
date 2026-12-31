@@ -48,7 +48,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
 
     private static final double SIZE_STEP = 0.05;
 
-    private static final int LONG_NUDGE = 10;
+    private final HudModule hud = Modules.get(HudModule.class);
 
     private static final int NOWHERE = -100_000;
 
@@ -214,7 +214,7 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         }
         context.guiRenderState.up();
         boolean busy = held != null || pick.drawing();
-        if (held != null && grip == Grip.MOVE) {
+        if (held != null && grip == Grip.MOVE && hud.showGuides()) {
             snap.draw(context, width, height, GuiTheme.accent());
         }
 
@@ -411,6 +411,10 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         if (panel.mouseClicked(toPanel(event.x()), toPanel(event.y()), event.button())) {
             return true;
         }
+        if (hud.layoutLocked()) {
+            refuse("Unlock the HUD layout to move or resize elements.");
+            return true;
+        }
         Target target = targetAt(placements(), event.x(), event.y());
         if (target == null) {
             pick.clear();
@@ -521,7 +525,11 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
         if (pieces.isEmpty()) {
             return false;
         }
-        int step = event.hasShiftDown() ? LONG_NUDGE : 1;
+        if (hud.layoutLocked()) {
+            refuse("Unlock the HUD layout to move elements.");
+            return true;
+        }
+        int step = event.hasShiftDown() ? hud.nudgePixels() : 1;
         slide(pieces, dx * step, dy * step);
         nudging = focus;
         OfflineClient.INSTANCE.getConfigManager().saveSoon();
@@ -600,11 +608,12 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     private void move(MouseButtonEvent event) {
         int dx = (int) Math.round(event.x() - pressX);
         int dy = (int) Math.round(event.y() - pressY);
-        if (carried.size() == 1 && goHome(carried.getFirst(), dx, dy)) {
+        boolean free = minecraft.hasShiftDown() || hud.snapPixels() == 0;
+        if (!free && carried.size() == 1 && goHome(carried.getFirst(), dx, dy)) {
             return;
         }
         Box group = around(carried);
-        if (minecraft.hasShiftDown()) {
+        if (free) {
             snap.loose();
         } else {
             List<Box> others = manager.others(carried.stream().map(Placement::element).toList(),
@@ -618,8 +627,8 @@ public final class HudEditorScreen extends Screen implements ClientScreen {
     // The game's bars sit a few pixels apart. Home wins over their edges.
     private boolean goHome(Placement piece, int dx, int dy) {
         Placement home = HudManager.homePlacement(piece.element(), ClientFonts.hud(), width, height);
-        if (home == null || Math.abs(piece.left() + dx - home.left()) > HudSnap.REACH
-            || Math.abs(piece.top() + dy - home.top()) > HudSnap.REACH) {
+        if (home == null || Math.abs(piece.left() + dx - home.left()) > hud.snapPixels()
+            || Math.abs(piece.top() + dy - home.top()) > hud.snapPixels()) {
             return false;
         }
         piece.element().resetPosition();

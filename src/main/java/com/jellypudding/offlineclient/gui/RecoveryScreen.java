@@ -118,7 +118,7 @@ public final class RecoveryScreen extends Screen {
             int edge = waiting ? GuiTheme.RED
                 : ColorUtil.lerp(hovered ? GuiTheme.accent() : GuiTheme.edge(), GuiTheme.GREEN, success);
             RenderUtil.roundedBorderedRect(context, buttonX(), y,
-                buttonX() + BUTTON_WIDTH, y + BUTTON_HEIGHT, GuiTheme.CORNER, fill, edge);
+                buttonX() + BUTTON_WIDTH, y + BUTTON_HEIGHT, GuiTheme.corner(), fill, edge);
             context.guiRenderState.up();
 
             int textY = GuiTheme.textY(y, BUTTON_HEIGHT);

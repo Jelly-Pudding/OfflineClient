@@ -49,7 +49,7 @@ final class SettingsCopy {
 
     // Keys and secrets stay behind with whatever the player made rather than chose such as a
     // marker.
-    private static boolean held(Setting<?> setting) {
+    static boolean held(Setting<?> setting) {
         return setting.saves() && !setting.isInternal() && setting.hasDefault()
             && !(setting instanceof KeybindSetting) && !(setting instanceof TextSetting text && text.isSecret());
     }
@@ -193,7 +193,10 @@ final class SettingsCopy {
     }
 
     // A value the setting chokes on or reads something unsound out of leaves it as it was.
-    private static boolean take(Setting<?> setting, JsonElement value) {
+    static boolean take(Setting<?> setting, JsonElement value) {
+        if (!sound(value)) {
+            return false;
+        }
         JsonElement before = setting.toJson();
         Set<?> offered = setting instanceof PickList<?> list ? new HashSet<>(list.options()) : Set.of();
         try {

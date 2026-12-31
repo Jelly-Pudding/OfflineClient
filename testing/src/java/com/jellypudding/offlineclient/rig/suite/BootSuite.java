@@ -6,14 +6,22 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.command.Command;
+import com.jellypudding.offlineclient.config.NameStore;
+import com.jellypudding.offlineclient.config.PreferencesChecks;
 import com.jellypudding.offlineclient.event.EventBus;
 import com.jellypudding.offlineclient.event.events.PacketReceiveEvent;
 import com.jellypudding.offlineclient.friend.FriendManager;
+import com.jellypudding.offlineclient.gui.AccountsScreen;
+import com.jellypudding.offlineclient.gui.ClickGuiScreen;
 import com.jellypudding.offlineclient.gui.RecoveryScreen;
+import com.jellypudding.offlineclient.gui.StudioChecks;
+import com.jellypudding.offlineclient.gui.StudioScreen;
 import com.jellypudding.offlineclient.gui.TabScreen;
+import com.jellypudding.offlineclient.gui.WindowGuiScreen;
 import com.jellypudding.offlineclient.hud.HudElement;
 import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.modules.misc.HudModule;
+import com.jellypudding.offlineclient.modules.player.CameraChecks;
 import com.jellypudding.offlineclient.rig.RigConfig;
 import com.jellypudding.offlineclient.rig.core.Case;
 import com.jellypudding.offlineclient.rig.core.Drawn;
@@ -102,6 +110,13 @@ public final class BootSuite implements Suite {
     public void run(Rig rig) {
         List<Case> cases = new ArrayList<>(List.of(
             Case.of("the game reaches the title screen", BootSuite::title),
+            Case.of("customization preferences", PreferencesChecks::verify),
+            Case.of("customization camera", CameraChecks::verify),
+            Case.of("customization catalog", StudioChecks::catalog),
+            Case.of("customization accounts", BootSuite::accounts),
+            Case.of("customization profiles", StudioChecks::profiles),
+            Case.of("customization entry points", BootSuite::studioButtons),
+            Case.of("customization studio", BootSuite::studio),
             Case.of("the game makes no sound", BootSuite::silent),
             Case.of("the window of the game leaves the keyboard alone", BootSuite::keyboard),
             Case.of("every mixin of the client applied", BootSuite::mixins),
@@ -297,6 +312,104 @@ public final class BootSuite implements Suite {
     }
 
     // Recovery and the two lists by real clicks. Clearing the friends asks for a second click.
+    private static void studioButtons(Rig rig) {
+        try {
+            for (boolean window : List.of(false, true)) {
+                rig.act(mc -> mc.gui.setScreen(window ? new WindowGuiScreen()
+                    : new ClickGuiScreen()));
+                click(rig, "Studio");
+                rig.expect(rig.ask(mc -> mc.gui.screen() instanceof StudioScreen),
+                    "Studio missing in " + (window ? "window" : "panels"));
+                click(rig, "Themes");
+                rig.frames().shot(window ? "window-studio" : "panels-studio");
+                click(rig, "Undo");
+            }
+        } finally {
+            rig.act(mc -> mc.gui.setScreen(new TitleScreen()));
+        }
+    }
+
+    private static void accounts(Rig rig) {
+        try {
+            click(rig, "Accounts");
+            rig.expect(rig.ask(mc -> mc.gui.screen() instanceof AccountsScreen),
+                "Accounts screen did not open");
+            rig.controls().press(InputConstants.KEY_TAB);
+            rig.controls().type("TestAlias");
+            click(rig, "Add alias");
+            click(rig, "Use");
+            rig.expect(rig.ask(mc -> "TestAlias".equals(NameStore.get().inUse())
+                && !"TestAlias".equals(mc.getUser().getName())), "The alias changed the launcher account");
+            click(rig, "Star");
+            rig.frames().shot("aliases");
+            click(rig, "Privacy");
+            rig.frames().shot("privacy");
+            click(rig, "Reveal");
+            click(rig, "Forget");
+            click(rig, "Confirm");
+            rig.expect(rig.ask(mc -> NameStore.get().inUse() == null),
+                "Removing the current alias did not return to the launcher account");
+            click(rig, "Back");
+            rig.expect(rig.ask(mc -> mc.gui.screen() instanceof TitleScreen), "Accounts did not return to title");
+        } finally {
+            rig.act(mc -> mc.gui.setScreen(new TitleScreen()));
+        }
+    }
+
+    private static void studio(Rig rig) {
+        try {
+            rig.act(mc -> mc.gui.setScreen(new StudioScreen()));
+            rig.ticks(CLICK_TICKS);
+            rig.controls().press(InputConstants.KEY_TAB);
+            rig.controls().type("AutoDoors Click cooldown");
+            rig.ticks(CLICK_TICKS);
+            rig.frames().shot("studio");
+            click(rig, "Click cooldown");
+            rig.expect(rig.ask(mc -> !OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Click cooldown").getValue().equals(10.0)), "Slider did not move");
+            click(rig, "Undo");
+            rig.expect(rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Click cooldown").getValue().equals(10.0)), "Slider undo failed");
+            click(rig, "Save");
+            click(rig, "Pin");
+            click(rig, "Pinned");
+            click(rig, "+ step");
+            rig.expect(rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Click cooldown").getValue().equals(11.0)), "Numeric step did not apply");
+            click(rig, "Preview");
+            click(rig, "Cancel");
+            click(rig, "Preview");
+            click(rig, "Apply");
+            rig.expect(rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Click cooldown").getValue().equals(10.0)), "Preset did not restore");
+            click(rig, "Undo");
+            rig.expect(rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Click cooldown").getValue().equals(11.0)), "Preset undo did not restore");
+            click(rig, "Undo");
+            rig.expect(rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Click cooldown").getValue().equals(10.0)), "Numeric undo did not restore");
+            click(rig, "Unpin");
+            click(rig, "All");
+            click(rig, "Full module");
+            click(rig, "Expand");
+            click(rig, "Compact");
+            rig.frames().shot("studio module");
+            click(rig, "Fence gates");
+            rig.expect(rig.ask(mc -> OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Fence gates").isChanged()), "Switch did not change");
+            click(rig, "Changed");
+            click(rig, "Undo");
+            rig.expect(rig.ask(mc -> !OfflineClient.INSTANCE.getModuleManager().get("AutoDoors")
+                .getSetting("Fence gates").isChanged()), "Switch undo failed");
+            click(rig, "Accounts");
+            click(rig, "Back");
+            rig.expect(rig.ask(mc -> mc.gui.screen() instanceof StudioScreen),
+                "Accounts did not return to Studio");
+        } finally {
+            rig.act(mc -> mc.gui.setScreen(new TitleScreen()));
+        }
+    }
+
     private static void titleButtons(Rig rig) {
         FriendManager friends = OfflineClient.INSTANCE.getFriendManager();
         rig.act(mc -> friends.add(STRANGER));

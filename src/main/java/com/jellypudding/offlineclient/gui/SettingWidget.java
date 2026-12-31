@@ -6,6 +6,7 @@ import com.jellypudding.offlineclient.setting.ActionSetting;
 import com.jellypudding.offlineclient.setting.Bind;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.ColorSetting;
+import com.jellypudding.offlineclient.setting.Defaults;
 import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.GridSetting;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
@@ -132,6 +133,17 @@ public final class SettingWidget {
     // A slider or colour bar keeps following the mouse even when it leaves the row.
     public static final class Drag {
 
+        private final boolean history;
+        private Runnable finish;
+
+        public Drag() {
+            this(false);
+        }
+
+        Drag(boolean history) {
+            this.history = history;
+        }
+
         private NumberSetting slider;
         private ColorSetting color;
         private int channel;
@@ -252,6 +264,11 @@ public final class SettingWidget {
             grid = null;
             gridBox = null;
             lastCell = null;
+            if (finish != null) {
+                Runnable done = finish;
+                finish = null;
+                done.run();
+            }
         }
     }
 
@@ -1045,7 +1062,7 @@ public final class SettingWidget {
         int x = rowX + INDENT;
         int right = rowX + rowW - 2;
         int bottom = rowY + rows.height() + (strip.hasFoot() ? GuiTheme.SETTING_HEIGHT : 0) - 2;
-        RenderUtil.roundedRect(context, x, rowY, right, bottom, GuiTheme.CORNER,
+        RenderUtil.roundedRect(context, x, rowY, right, bottom, GuiTheme.corner(),
             GuiTheme.bgSetting(), false, true);
         context.fill(x, rowY, x + 1, bottom, GuiTheme.accentOn(GuiTheme.bgSetting(), 0.55f));
         context.guiRenderState.up();
@@ -1126,6 +1143,11 @@ public final class SettingWidget {
                         ResetMarks.middle(block, setting);
                     }
                     return true;
+                }
+                if (drag.history && setting.saves() && setting.hasDefault()
+                    && !(setting instanceof TextSetting || setting instanceof KeybindSetting
+                        || setting instanceof PickList<?> || setting instanceof ActionSetting)) {
+                    drag.finish = Defaults.beginEdit(setting);
                 }
                 drag.indent = sx - cx;
                 // A press on a line the name runs on to is a press on the name. A slider still

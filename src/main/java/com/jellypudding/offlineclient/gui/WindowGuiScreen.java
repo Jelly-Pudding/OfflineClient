@@ -295,7 +295,9 @@ public final class WindowGuiScreen extends GuiScreenBase {
 
         WindowParts.frame(context, wx, wy, ww, wh);
         renderTitle(context, font, wx, wy, ww);
-        renderSearchBox(context, font, wx + MARGIN, searchY(), ww - 2 * MARGIN,
+        GuiTheme.button(context, font, wx + ww - MARGIN - 49, searchY(), 49, SearchField.HEIGHT, "Studio",
+            SettingWidget.isOver(mouseX, mouseY, wx + ww - MARGIN - 49, searchY(), 49, SearchField.HEIGHT), true);
+        renderSearchBox(context, font, wx + MARGIN, searchY(), ww - 2 * MARGIN - 53,
             mouseX, mouseY, isSearching() ? listed.size() : -1);
         WindowParts.tabs(context, font, wx + MARGIN, contentTop(), WindowParts.tabWidth(), contentHeight(),
             sidebar, i -> String.valueOf(countOf(sidebar.get(i))), sidebar.indexOf(tab), mouseX, mouseY);
@@ -330,7 +332,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
 
         scrollBar.update(mouseY, total, h);
 
-        RenderUtil.roundedRect(context, x, top, x + w, top + h, GuiTheme.CORNER, GuiTheme.bgPanel());
+        RenderUtil.roundedRect(context, x, top, x + w, top + h, GuiTheme.corner(), GuiTheme.bgPanel());
         context.guiRenderState.up();
 
         boolean mouseInView = SettingWidget.isOver(mouseX, mouseY, x, top, rowW, h);
@@ -366,7 +368,7 @@ public final class WindowGuiScreen extends GuiScreenBase {
         int rowTop = y + 1;
 
         RenderUtil.roundedRect(context, x + 2, rowTop, x + w - 2, rowTop + rowH,
-            GuiTheme.CORNER, GuiTheme.rowFill(on, hovered ? 1 : 0));
+            GuiTheme.corner(), GuiTheme.rowFill(on, hovered ? 1 : 0));
         context.guiRenderState.up();
         if (on) {
             RenderUtil.roundedRect(context, x + 2, rowTop, x + 4, rowTop + rowH, 1,
@@ -424,6 +426,11 @@ public final class WindowGuiScreen extends GuiScreenBase {
             return true;
         }
         settings.beginClick();
+        if (SettingWidget.isOver(mx, my, windowX() + windowWidth() - MARGIN - 49, searchY(), 49, SearchField.HEIGHT)) {
+            saveState();
+            OfflineClient.MC.gui.setScreen(new StudioScreen());
+            return true;
+        }
         return clickSearchBox(mx, my) != SearchField.Click.MISSED
             || clickSidebar(mx, my)
             || clickList(mx, my, button);

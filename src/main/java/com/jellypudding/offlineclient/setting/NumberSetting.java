@@ -69,6 +69,14 @@ public final class NumberSetting extends Setting<Double> {
         return dot == -1 ? 0 : s.length() - dot - 1;
     }
 
+    public double getStep() {
+        return step;
+    }
+
+    public String unit() {
+        return suffix;
+    }
+
     public double getSliderMin() {
         return sliderMin;
     }

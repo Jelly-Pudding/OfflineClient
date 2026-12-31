@@ -31,6 +31,13 @@ The latest jar is on the [releases page](https://github.com/Jelly-Pudding/Offlin
 
 ![The ClickGUI as a single window with a sidebar](screenshots/click-gui-window.png)
 
+- **Studio** opens from either layout. Search for a module or type its name followed by a setting, such as `AutoDoors Click cooldown`. **Expand** lists individual settings. Pin a row to find it under **Pinned** or choose **Changed** to see edits. Select a number and press the left or right arrow to step it. Click the value to type instead.
+- Each module has three local preset slots. Click **Slot** to choose one, **Save** to store the module and **Preview** to compare it with your current settings. **Apply** restores the listed changes. **Undo** takes the edit back. Presets leave keybinds, text fields and module switches alone.
+- **Themes** cycles through four colour palettes. **Copy theme** copies the appearance settings for pasting on ClickGUI. ClickGUI also controls row height, corners and hover motion. In HUD settings you can lock the layout, show guides and change snapping and the Shift-arrow distance.
+- Open **Accounts** on the title screen or in Studio. Add an offline alias, then select **Use** for the next offline join. Choose the launcher row and **Use** to clear the alias. Online sign-in stays with the Minecraft launcher. **Privacy** hides names and faces on this screen.
+- Link an existing profile to a row in Accounts. **Preview** compares settings and HUD options before applying them. In Studio, **Inherit** previews only the selected group where a linked profile supplies values. For each setting, a profile tied to the current world or server takes precedence over the account profile. Choosing an alias alone applies no profile.
+- Studio pins, preset slots and account labels live in `offlineclient/customization.json`. Keep this file private. It is separate from shared profiles. When you replace a named profile its previous version is kept under `profiles/backups`.
+
 - Chat commands use the `.` prefix. `.help` lists them. Press **TAB** whilst typing a command to autocomplete it.
 - Typing just a module name toggles it and adding a setting name and value edits that setting. For example you can just do `.step height 2`.
 - `.bind <module> <key>` puts a module on a key.

@@ -82,9 +82,9 @@ public final class HudElementList extends PanelFrame {
 
     private int rowHeight(HudElement element) {
         if (!isOpen(element)) {
-            return GuiTheme.ROW_HEIGHT;
+            return GuiTheme.rowHeight();
         }
-        return GuiTheme.ROW_HEIGHT + SettingWidget.blockHeight(SettingBlock.of(element), blockWidth(), host);
+        return GuiTheme.rowHeight() + SettingWidget.blockHeight(SettingBlock.of(element), blockWidth(), host);
     }
 
     private int headingAbove(HudElement element) {
@@ -104,7 +104,7 @@ public final class HudElementList extends PanelFrame {
     protected int openHeight() {
         int height = 0;
         for (HudElement element : elements) {
-            height += rowHeight(element) - GuiTheme.ROW_HEIGHT;
+            height += rowHeight(element) - GuiTheme.rowHeight();
         }
         return height;
     }
@@ -143,14 +143,14 @@ public final class HudElementList extends PanelFrame {
 
     private void renderRow(GuiGraphicsExtractor context, Font font, HudElement element, int y,
                            int mouseX, int mouseY, boolean inView) {
-        int h = GuiTheme.ROW_HEIGHT - 1;
+        int h = GuiTheme.rowHeight() - 1;
         int right = getX() + getWidth();
         boolean over = inView
-            && SettingWidget.isOver(mouseX, mouseY, getX(), y, getWidth(), GuiTheme.ROW_HEIGHT);
+            && SettingWidget.isOver(mouseX, mouseY, getX(), y, getWidth(), GuiTheme.rowHeight());
         boolean on = element.isActive();
         boolean open = isOpen(element);
         context.fill(getX(), y, right, y + h, GuiTheme.rowFill(on, over ? 1 : 0));
-        context.fill(getX(), y + h, right, y + GuiTheme.ROW_HEIGHT, GuiTheme.RULE);
+        context.fill(getX(), y + h, right, y + GuiTheme.rowHeight(), GuiTheme.RULE);
         context.guiRenderState.up();
         SettingBlock block = SettingBlock.of(element);
         int changed = ResetMarks.shownChanges(block);
@@ -168,7 +168,7 @@ public final class HudElementList extends PanelFrame {
             open ? GuiTheme.accentText() : over ? GuiTheme.text() : GuiTheme.textFaint());
 
         if (open) {
-            SettingWidget.renderBlock(context, block, getX(), y + GuiTheme.ROW_HEIGHT, blockWidth(),
+            SettingWidget.renderBlock(context, block, getX(), y + GuiTheme.rowHeight(), blockWidth(),
                 mouseX, mouseY, inView, host);
         }
     }
@@ -179,7 +179,7 @@ public final class HudElementList extends PanelFrame {
         for (HudElement element : elements) {
             y += headingAbove(element);
             int h = rowHeight(element);
-            if (SettingWidget.isOver(mx, my, getX(), y, getWidth(), GuiTheme.ROW_HEIGHT)) {
+            if (SettingWidget.isOver(mx, my, getX(), y, getWidth(), GuiTheme.rowHeight())) {
                 ModuleRow.clickRow(button, mx >= getX() + getWidth() - ModuleRow.ARROW_ZONE,
                     SettingBlock.of(element)::flip, () -> {
                         if (!expanded.remove(element.getName())) {
@@ -188,9 +188,9 @@ public final class HudElementList extends PanelFrame {
                     });
                 return true;
             }
-            if (my >= y + GuiTheme.ROW_HEIGHT && my < y + h) {
+            if (my >= y + GuiTheme.rowHeight() && my < y + h) {
                 return SettingWidget.clickBlock(SettingBlock.of(element), mx, my, getX(),
-                    y + GuiTheme.ROW_HEIGHT, blockWidth(), button, host, drag);
+                    y + GuiTheme.rowHeight(), blockWidth(), button, host, drag);
             }
             y += h;
         }

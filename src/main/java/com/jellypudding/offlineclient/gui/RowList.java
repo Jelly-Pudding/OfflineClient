@@ -68,7 +68,7 @@ final class RowList<T> {
         int rowW = ScrollBar.rowWidth(w, total, h);
         scrollBar.update(mouseY, total, h);
 
-        RenderUtil.roundedRect(context, x, top, x + w, top + h, GuiTheme.CORNER, GuiTheme.bgPanel());
+        RenderUtil.roundedRect(context, x, top, x + w, top + h, GuiTheme.corner(), GuiTheme.bgPanel());
         context.guiRenderState.up();
 
         spots.clear();
@@ -92,7 +92,7 @@ final class RowList<T> {
     private void renderRow(GuiGraphicsExtractor context, Font font, Row<T> row, int y, int rowW, boolean inView,
                            int mouseX, int mouseY, Footer footer) {
         boolean hovered = inView && SettingWidget.isOver(mouseX, mouseY, x, y, rowW, ROW_HEIGHT);
-        RenderUtil.roundedRect(context, x + 2, y + 1, x + rowW - 2, y + ROW_HEIGHT - 1, GuiTheme.CORNER,
+        RenderUtil.roundedRect(context, x + 2, y + 1, x + rowW - 2, y + ROW_HEIGHT - 1, GuiTheme.corner(),
             hovered ? GuiTheme.bgRowHover() : GuiTheme.bgRow());
         context.guiRenderState.up();
 
@@ -125,7 +125,7 @@ final class RowList<T> {
     }
 
     static void warning(GuiGraphicsExtractor context, Font font, int x, int y, int w, int h, String label) {
-        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + h, GuiTheme.CORNER, GuiTheme.bgPanel(), GuiTheme.RED);
+        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + h, GuiTheme.corner(), GuiTheme.bgPanel(), GuiTheme.RED);
         context.guiRenderState.up();
         context.centeredText(font, label, x + w / 2, GuiTheme.textY(y, h), GuiTheme.RED_TEXT);
     }

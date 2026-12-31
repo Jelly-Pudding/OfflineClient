@@ -83,6 +83,10 @@ public abstract class Module {
         this.tags = tags;
     }
 
+    public List<String> tags() {
+        return List.of(tags);
+    }
+
     // The key starts as a held one and the player can still make it a switch.
     protected final void holdByDefault() {
         keybind.holdByDefault();

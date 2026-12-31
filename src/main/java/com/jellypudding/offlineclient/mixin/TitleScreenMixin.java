@@ -1,6 +1,7 @@
 package com.jellypudding.offlineclient.mixin;
 
 import com.jellypudding.offlineclient.OfflineClient;
+import com.jellypudding.offlineclient.gui.AccountsScreen;
 import com.jellypudding.offlineclient.gui.NamesTab;
 import com.jellypudding.offlineclient.gui.ProxiesTab;
 import com.jellypudding.offlineclient.gui.RecoveryScreen;
@@ -101,6 +102,10 @@ public abstract class TitleScreenMixin extends Screen {
             .bounds(width - RECOVERY_WIDTH - CORNER_GAP, CORNER_GAP, RECOVERY_WIDTH, CORNER_HEIGHT)
             .build());
         if (!Conceal.hides(Conceal.Part.SCREENS)) {
+            addRenderableWidget(Button.builder(Component.literal("Accounts"),
+                    button -> minecraft.gui.setScreen(new AccountsScreen(this)))
+                .bounds(width - RECOVERY_WIDTH - 2 * LIST_WIDTH - 4 * CORNER_GAP - 56, CORNER_GAP, 56, CORNER_HEIGHT)
+                .build());
             offlineclient$listButton("Names", 1, new NamesTab());
             offlineclient$listButton("Proxies", 2, new ProxiesTab());
         }

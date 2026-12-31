@@ -89,7 +89,7 @@ public final class SearchField {
         boxWidth = w;
         boolean active = focused || !isEmpty();
         int border = active ? GuiTheme.accent() : (over(mouseX, mouseY) ? GuiTheme.textFaint() : GuiTheme.edge());
-        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + HEIGHT, GuiTheme.CORNER,
+        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + HEIGHT, GuiTheme.corner(),
             GuiTheme.bgPanel(), border);
         context.guiRenderState.up();
 

@@ -69,6 +69,18 @@ public final class GuiTheme {
         return Modules.get(ClickGuiModule.class);
     }
 
+    public static int corner() {
+        return gui().corner();
+    }
+
+    public static int rowHeight() {
+        return gui().rowHeight();
+    }
+
+    static float hoverStep(float seconds) {
+        return gui().hoverStep(seconds);
+    }
+
     private static int tinted(int shade) {
         return ColorUtil.retint(shade, DEFAULT_PANEL, gui().background());
     }
@@ -213,7 +225,7 @@ public final class GuiTheme {
 
     public static void button(GuiGraphicsExtractor context, Font font, int x, int y, int w, int h,
                               String label, boolean hovered, boolean live) {
-        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + h, CORNER,
+        RenderUtil.roundedBorderedRect(context, x, y, x + w, y + h, corner(),
             hovered ? bgRowHover() : bgPanel(), hovered ? accent() : edge());
         context.guiRenderState.up();
         context.centeredText(font, label, x + w / 2, textY(y, h),

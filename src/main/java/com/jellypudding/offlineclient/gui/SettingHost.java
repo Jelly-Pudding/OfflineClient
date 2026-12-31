@@ -3,6 +3,7 @@ package com.jellypudding.offlineclient.gui;
 import com.jellypudding.offlineclient.OfflineClient;
 import com.jellypudding.offlineclient.setting.Bind;
 import com.jellypudding.offlineclient.setting.ColorSetting;
+import com.jellypudding.offlineclient.setting.Defaults;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
 import com.jellypudding.offlineclient.setting.PickList;
@@ -140,6 +141,9 @@ public final class SettingHost implements SettingWidget.Host {
     }
 
     public void commitEditing() {
+        Runnable finish = owner instanceof StudioScreen
+            && (editingSetting instanceof NumberSetting || editingSetting instanceof ColorSetting)
+            ? Defaults.beginEdit(editingSetting) : null;
         if (editingSetting instanceof NumberSetting number) {
             if (!editField.isEmpty()) {
                 try {
@@ -161,6 +165,9 @@ public final class SettingHost implements SettingWidget.Host {
             }
         }
         cancelEditing();
+        if (finish != null) {
+            finish.run();
+        }
     }
 
     private void cancelEditing() {

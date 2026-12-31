@@ -80,8 +80,17 @@ public final class Profiles {
     public void save(String name, Set<Part> parts) {
         Set<Part> held = EnumSet.noneOf(Part.class);
         JsonObject root = new JsonObject();
-        JsonObject there = parts.isEmpty() ? null : ConfigManager.read(file(name)).orElse(null);
-        if (there != null) {
+        JsonObject there = ConfigManager.read(file(name)).orElse(null);
+        if (there == null && !Files.notExists(file(name))) {
+            ChatUtil.error("Could not read " + name + ". The existing profile was left alone.");
+            return;
+        }
+        if (there != null && there.has(ConfigManager.VERSION) && !currentVersion(there)
+            && !SaveConversion.isOlder(there)) {
+            ChatUtil.error("Profile version unsupported. The existing profile was left alone.");
+            return;
+        }
+        if (there != null && !parts.isEmpty()) {
             if (SaveConversion.isOlder(there)) {
                 ChatUtil.error(olderLine(name));
                 return;
@@ -96,6 +105,10 @@ public final class Profiles {
         JsonArray listed = new JsonArray();
         held.forEach(part -> listed.add(part.word()));
         root.add(PARTS, listed);
+        if (there != null && !DataFiles.writeJson(folder.resolve("backups").resolve(file(name).getFileName()), there)) {
+            ChatUtil.error("Could not back up " + name + ". The existing profile was left alone.");
+            return;
+        }
         if (!DataFiles.writeJson(file(name), root)) {
             ChatUtil.error("The profile " + name + " could not be saved.");
         } else if (parts.isEmpty()) {
@@ -105,7 +118,29 @@ public final class Profiles {
         }
     }
 
-    // A profile saved below this version reads right only as a whole.
+    private static boolean currentVersion(JsonObject root) {
+        JsonElement version = root.get(ConfigManager.VERSION);
+        return version != null && version.isJsonPrimitive() && version.getAsJsonPrimitive().isNumber()
+            && Integer.toString(ConfigManager.CONFIG_VERSION).equals(version.getAsString());
+    }
+
+    // Previews need current setting names. Older profiles must still be loaded as a whole.
+    public JsonObject settingsForPreview(String name) {
+        if (!list().contains(name)) {
+            return null;
+        }
+        JsonObject root = ConfigManager.read(file(name)).orElse(null);
+        if (root == null || !currentVersion(root)) {
+            return null;
+        }
+        Set<Part> allowed = EnumSet.of(Part.SETTINGS, Part.HUD);
+        allowed.retainAll(heldBy(root));
+        if (allowed.isEmpty()) {
+            return null;
+        }
+        return config.pick(root, allowed).getAsJsonObject(ConfigManager.MODULES);
+    }
+
     public boolean load(String name, Set<Part> wanted) {
         JsonObject root = ConfigManager.read(file(name)).orElse(null);
         if (root == null) {
@@ -150,6 +185,7 @@ public final class Profiles {
 
     public boolean delete(String name) {
         try {
+            Files.deleteIfExists(folder.resolve("backups").resolve(file(name).getFileName()));
             if (!Files.deleteIfExists(file(name))) {
                 return false;
             }

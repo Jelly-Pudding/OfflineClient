@@ -376,7 +376,7 @@ public final class ListPickerScreen<T> extends ScaledScreen {
         String tally = String.valueOf(list.size());
         context.text(font, tally, x + wide - font.width(tally), headingY, GuiTheme.textFaint(), false);
         RenderUtil.roundedBorderedRect(context, x - 1, top - 1, x + wide + 1, top + h + 1,
-            GuiTheme.CORNER, GuiTheme.bgPanel(), GuiTheme.edge());
+            GuiTheme.corner(), GuiTheme.bgPanel(), GuiTheme.edge());
         context.guiRenderState.up();
 
         boolean mouseInside = SettingWidget.isOver(mouseX, mouseY, x, top, rowW, h);

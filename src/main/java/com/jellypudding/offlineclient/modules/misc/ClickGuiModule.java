@@ -11,9 +11,11 @@ import com.jellypudding.offlineclient.module.Module;
 import com.jellypudding.offlineclient.setting.BoolSetting;
 import com.jellypudding.offlineclient.setting.ChoiceListSetting;
 import com.jellypudding.offlineclient.setting.ColorSetting;
+import com.jellypudding.offlineclient.setting.Defaults;
 import com.jellypudding.offlineclient.setting.EnumSetting;
 import com.jellypudding.offlineclient.setting.KeybindSetting;
 import com.jellypudding.offlineclient.setting.NumberSetting;
+import com.jellypudding.offlineclient.setting.Setting;
 import com.jellypudding.offlineclient.util.KeyUse;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -25,6 +27,41 @@ import java.util.List;
 public final class ClickGuiModule extends Module {
 
     public enum Style { PANELS, WINDOW }
+
+    private enum Palette {
+        OCEAN("57DEEF", "101D2B", "ECFAFF"),
+        ORCHID("C1A3FF", "1D1730", "F8F2FF"),
+        AMBER("FFB65E", "271F1A", "FFF5E1"),
+        CONTRAST("FFEF43", "040404", "FFFFFF");
+
+        final String accent;
+        final String background;
+        final String text;
+
+        Palette(String accent, String background, String text) {
+            this.accent = accent;
+            this.background = background;
+            this.text = text;
+        }
+    }
+
+    public String cyclePalette() {
+        Palette[] palettes = Palette.values();
+        int index = 0;
+        for (Palette palette : palettes) {
+            if (accent.hex().replace("#", "").equalsIgnoreCase(palette.accent)) {
+                index = (palette.ordinal() + 1) % palettes.length;
+                break;
+            }
+        }
+        Palette chosen = palettes[index];
+        Defaults.reset(() -> "Theme " + chosen.name(), List.of(accent, background, text), () -> {
+            accent.setHex(chosen.accent);
+            background.setHex(chosen.background);
+            text.setHex(chosen.text);
+        });
+        return chosen.name();
+    }
 
     // The default and what holds before this module is built.
     public static final double RAINBOW_SPEED = 1;
@@ -48,6 +85,16 @@ public final class ClickGuiModule extends Module {
     private final BoolSetting smoothFont = new BoolSetting("Smooth font",
         "Draws the text of every client screen in a smooth font. Put a font.ttf in the offlineclient folder"
             + " to use your own.", true);
+
+    private final NumberSetting rowHeight = new NumberSetting("Row height",
+        "Height of module and tab rows in GUI pixels.", 16, 14, 22, 1, " px").max(22);
+    private final NumberSetting corners = new NumberSetting("Corners",
+        "Corner radius of panels and buttons in GUI pixels.", 3, 0, 5, 1, " px").max(5);
+    private final BoolSetting reducedMotion = new BoolSetting("Reduced motion",
+        "Highlight hovered module rows immediately.", false);
+    private final NumberSetting hoverSpeed = new NumberSetting("Hover speed",
+        "How quickly panel rows fade in and out on hover.", 1, 0.25, 4, 0.25, "x")
+        .max(4).under(reducedMotion, () -> !reducedMotion.isOn());
 
     private final BoolSetting hoverHelp = new BoolSetting("Hover help",
         "Explains a module or setting whilst you hover over it.", true);
@@ -125,7 +172,8 @@ public final class ClickGuiModule extends Module {
     public ClickGuiModule() {
         super("ClickGUI", "Opens the GUI and sets its accent colour.",
             Category.MISC, InputConstants.KEY_RSHIFT);
-        addSettings(style, autoSize, size, smoothFont, accent, background, text, opacity, rainbowSpeed, hoverHelp,
+        addSettings(style, autoSize, size, smoothFont, rowHeight, corners, reducedMotion, hoverSpeed,
+            accent, background, text, opacity, rainbowSpeed, hoverHelp,
             resetMarks, toggleMessages, quietModules, hiddenCategories, hiddenModules, tabs);
         for (TabStrip.Tab tab : TabStrip.Tab.values()) {
             addSettings(tab.getSetting().under(tabs));
@@ -218,6 +266,23 @@ public final class ClickGuiModule extends Module {
     @Override
     public boolean isTogglable() {
         return false;
+    }
+
+    public List<Setting<?>> appearance() {
+        return List.of(accent, background, text, opacity, rainbowSpeed, titleColor, versionColor,
+            smoothFont, rowHeight, corners, reducedMotion, hoverSpeed);
+    }
+
+    public int rowHeight() {
+        return rowHeight.getInt();
+    }
+
+    public int corner() {
+        return corners.getInt();
+    }
+
+    public float hoverStep(float seconds) {
+        return reducedMotion.isOn() ? 1f : seconds * 9 * hoverSpeed.getFloat();
     }
 
     public ColorSetting getAccent() {
